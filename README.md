@@ -4,6 +4,8 @@ Internal omnichannel e-commerce operations console for inventory restock forecas
 
 Built with **ASP.NET Core 8**, **React + TypeScript**, **PostgreSQL**, and **MongoDB**.
 
+**Live demo:** [restock-radar-psi.vercel.app](https://restock-radar-psi.vercel.app/) · [Walkthrough](docs/walkthrough.md)
+
 ## Features
 - **Restock Forecasting (TDD):** Trailing velocity (counting zero-sale days), days of cover, reorder point with supplier lead time + safety stock, and net recommended PO units after inbound inventory.
 - **Transactional Inventory Adjustments:** Row-locked (`SELECT ... FOR UPDATE`) PostgreSQL updates with audit log and live risk recalculation.
@@ -15,7 +17,7 @@ Built with **ASP.NET Core 8**, **React + TypeScript**, **PostgreSQL**, and **Mon
 - **Backend:** ASP.NET Core 8 Minimal APIs, EF Core 8 (Npgsql), `MongoDB.Driver`, Serilog JSON logging, rate-limited writes, OpenAPI (`/swagger`), `/health` probes.
 - **Frontend:** React 19, TypeScript, Vite, Vitest + React Testing Library (no heavy UI kit).
 - **Tests:** xUnit pure domain tests (`19` cases) + Testcontainers integration tests against real Postgres 16 and MongoDB 7 + Vitest component tests (`7` cases).
-- **Docs:** [Architecture & Operations](docs/architecture.md) · [Postgres `EXPLAIN ANALYZE` Benchmarks](docs/perf.md) · [AI-DLC Notes & Overrides](aidlc/notes.md)
+- **Docs:** [Demo Walkthrough](docs/walkthrough.md) · [Architecture & Operations](docs/architecture.md) · [Postgres `EXPLAIN ANALYZE` Benchmarks](docs/perf.md) · [AI-DLC Notes & Overrides](aidlc/notes.md)
 
 > Synthetic data only (*HearthVane Home*, `HV-*` SKUs) — no scraped marketplace data or third-party brand assets.
 
