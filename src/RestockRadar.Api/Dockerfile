@@ -2,6 +2,7 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
 COPY Directory.Build.props ./
+COPY .editorconfig ./
 COPY src/RestockRadar.Domain/RestockRadar.Domain.csproj src/RestockRadar.Domain/
 COPY src/RestockRadar.Infrastructure/RestockRadar.Infrastructure.csproj src/RestockRadar.Infrastructure/
 COPY src/RestockRadar.Api/RestockRadar.Api.csproj src/RestockRadar.Api/
