@@ -21,7 +21,7 @@ web/                                   # React 19 + TypeScript + Vite + Vitest
 Cross-store reads join in `OperationsService` by `SkuCode` in two batched queries (zero N+1 queries on `/api/dashboard`).
 
 ## Synthetic Data & Amazon SP-API Path
-Scraping Amazon storefront pages violates Amazon's ToS, so v1 uses a deterministic synthetic home-goods catalog (*HearthVane Home*, `HV-*` SKUs) seeded idempotently in Development.
+Scraping Amazon storefront pages violates Amazon's ToS, so v1 uses a deterministic synthetic home-goods catalog (*HearthVane Home*, `HV-*` SKUs). Seeding is idempotent and runs when `AutoMigrateAndSeed=true` (enabled in local Development and for the initial hosted demo setup).
 
 All snapshot and review persistence sits behind `IMarketplaceSnapshotStore`. To connect production seller feeds later, add a scheduled `BackgroundService` that polls Amazon SP-API (FBA Inventory, Catalog Items, Pricing, Orders) with LWA OAuth token refresh and `429` backoff, writing daily order rollups to Postgres and listing snapshots to MongoDB.
 
@@ -30,4 +30,5 @@ All snapshot and review persistence sits behind `IMarketplaceSnapshotStore`. To 
 - **API (`src/RestockRadar.Api/Dockerfile`):** Multi-stage `.NET 8` container running as non-root `USER app` (deployable to Render, Fly.io, or Azure Container Apps).
 - **Databases:** Supabase (PostgreSQL) + MongoDB Atlas M0.
 - **Config:** Non-Development environments fail fast if `ConnectionStrings__Postgres` or `Mongo__ConnectionString` is missing, and default `AutoMigrateAndSeed` and `EnableSwagger` to `false`.
+- **Public demo access:** Both API `POST` endpoints return HTTP 403 outside Development; the production frontend shows a read-only notice in place of the adjustment form. `Cors__AllowedOrigins` lists browser origins allowed to read the API. CORS does not authorize direct API writes.
 - **Health & Logs:** `GET /health/live` (liveness), `GET /health` (Postgres + MongoDB readiness), and structured JSON request logs via Serilog.

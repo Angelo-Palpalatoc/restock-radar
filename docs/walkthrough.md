@@ -57,7 +57,7 @@ The public demo is read-only so that visitors cannot change its shared data. In 
 
 ```mermaid
 flowchart LR
-  Browser[React dashboard] -->|GET dashboard / SKU; POST adjustment| API[ASP.NET Core API]
+  Browser[React dashboard] -->|GET dashboard / SKU; POST adjustment in Development| API[ASP.NET Core API]
   API --> Ops[OperationsService]
   Ops --> PG[(PostgreSQL: SKUs, sales, adjustments)]
   Ops --> Mongo[(MongoDB: snapshots, reviews)]
@@ -71,7 +71,7 @@ The frontend's API calls are in [`web/src/api/client.ts`](../web/src/api/client.
 - **The page opens but dashboard data does not:** Check the header's health status and the API's `/health` endpoint. A sleeping or unhealthy API may need time to become ready; use **Refresh** after it does.
 - **A SKU has no days-of-cover value:** It has no recorded sales in the selected window and still has stock on hand. Try a longer velocity window to see whether the classification changes.
 - **An alert is missing:** Listing alerts require two snapshots for the same SKU and channel, with a change that crosses a threshold.
-- **The numbers change after an adjustment:** The on-hand count, days of cover, risk, and recommended PO are recalculated from the new stock level.
+- **The numbers change after a local adjustment:** In Development, the on-hand count, days of cover, risk, and recommended PO are recalculated from the new stock level.
 
 ## Code reading order
 

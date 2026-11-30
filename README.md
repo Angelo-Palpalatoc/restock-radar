@@ -8,7 +8,7 @@ Built with **ASP.NET Core 8**, **React + TypeScript**, **PostgreSQL**, and **Mon
 
 ## Features
 - **Restock Forecasting (TDD):** Trailing velocity (counting zero-sale days), days of cover, reorder point with supplier lead time + safety stock, and net recommended PO units after inbound inventory.
-- **Transactional Inventory Adjustments:** Row-locked (`SELECT ... FOR UPDATE`) PostgreSQL updates with audit log and live risk recalculation.
+- **Transactional Inventory Adjustments (local Development):** Row-locked (`SELECT ... FOR UPDATE`) PostgreSQL updates with audit log and live risk recalculation. Public deployments are read-only.
 - **Listing Regression Detection:** Diffs versioned MongoDB snapshots per `(skuCode, channel)` to catch Buy Box loss, rating drops (`>= 0.2`), and price shifts (`>= 10%`).
 - **Review Complaint Radar:** Groups `<= 3`-star reviews into actionable defect themes (slipping, edge curling, odor, sizing, durability, packaging) using a deterministic analyzer behind `IReviewThemeAnalyzer`.
 - **Ops Dashboard:** Search, risk & channel filters, sortable SKU table, SKU drill-down drawer with sales sparkline, and live `/health` status for Postgres + MongoDB.
@@ -57,5 +57,7 @@ npm run build
 | `GET` | `/health`, `/health/live` | Readiness (Postgres + MongoDB) and liveness probes |
 | `GET` | `/api/dashboard?windowDays=14` | Portfolio KPIs, SKU forecasts, listing alerts, review themes |
 | `GET` | `/api/skus/{skuCode}?windowDays=14` | SKU drill-down: daily sales, adjustments, snapshots, reviews |
-| `POST` | `/api/skus/{skuCode}/inventory-adjustments` | Row-locked stock adjustment + audit record |
-| `POST` | `/api/skus/{skuCode}/snapshots` | Append MongoDB listing snapshot + return detected regressions |
+| `POST` | `/api/skus/{skuCode}/inventory-adjustments` | Development only: row-locked stock adjustment + audit record |
+| `POST` | `/api/skus/{skuCode}/snapshots` | Development only: append MongoDB listing snapshot + return detected regressions |
+
+Both `POST` endpoints return HTTP 403 outside Development. The public demo uses synthetic data and serves read-only dashboard and SKU views.
