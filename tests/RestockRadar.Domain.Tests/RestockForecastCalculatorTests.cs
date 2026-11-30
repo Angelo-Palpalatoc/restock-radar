@@ -10,7 +10,7 @@ public sealed class RestockForecastCalculatorTests
     public void Evaluate_CountsMissingDaysAsZero_WhenCalculatingMovingAverage()
     {
         var input = new SkuForecastInput(
-            SkuCode: "GG-MAT-2436",
+            SkuCode: "HV-MAT-2436",
             OnHandUnits: 200,
             InboundUnits: 0,
             LeadTimeDays: 10,
@@ -37,7 +37,7 @@ public sealed class RestockForecastCalculatorTests
     [Fact]
     public void Evaluate_ExcludesSalesOutsideTrailingWindowAndFutureDates()
     {
-        var input = new SkuForecastInput("GG-LINER-12", 140, 0, 14, 7, 30);
+        var input = new SkuForecastInput("HV-LINER-12", 140, 0, 14, 7, 30);
         var sales = new List<DailySaleSample>
         {
             new(AsOf.AddDays(-14), 999), // 15th day back — outside 14-day inclusive window
@@ -57,7 +57,7 @@ public sealed class RestockForecastCalculatorTests
     [Fact]
     public void Evaluate_ReturnsOutOfStock_WhenOnHandIsZero()
     {
-        var input = new SkuForecastInput("GG-RUG-3048", 0, 100, 12, 6, 30);
+        var input = new SkuForecastInput("HV-RUG-3048", 0, 100, 12, 6, 30);
         var sales = new List<DailySaleSample> { new(AsOf, 140) };
 
         var result = RestockForecastCalculator.Evaluate(input, sales, AsOf, windowDays: 14);
@@ -71,7 +71,7 @@ public sealed class RestockForecastCalculatorTests
     [Fact]
     public void Evaluate_ReturnsWarning_WhenCoverBetweenLeadTimeAndReorderThreshold()
     {
-        var input = new SkuForecastInput("GG-BOWL-LG", 160, 0, LeadTimeDays: 14, SafetyStockDays: 7, TargetCoverDays: 30);
+        var input = new SkuForecastInput("HV-BOWL-LG", 160, 0, LeadTimeDays: 14, SafetyStockDays: 7, TargetCoverDays: 30);
         var sales = new List<DailySaleSample> { new(AsOf, 140) }; // 10/day => 16 days of cover
 
         var result = RestockForecastCalculator.Evaluate(input, sales, AsOf, windowDays: 14);
@@ -83,7 +83,7 @@ public sealed class RestockForecastCalculatorTests
     [Fact]
     public void Evaluate_ReturnsNoVelocity_WhenZeroSalesAndStockAvailable()
     {
-        var input = new SkuForecastInput("GG-NEW-01", 250, 50, 14, 7, 30);
+        var input = new SkuForecastInput("HV-NEW-01", 250, 50, 14, 7, 30);
 
         var result = RestockForecastCalculator.Evaluate(input, [], AsOf, windowDays: 14);
 
@@ -97,7 +97,7 @@ public sealed class RestockForecastCalculatorTests
     [Fact]
     public void Evaluate_ClampsRecommendedOrderAtZero_WhenInboundCoversTarget()
     {
-        var input = new SkuForecastInput("GG-PAD-8X10", 100, 600, 14, 7, 30);
+        var input = new SkuForecastInput("HV-PAD-8X10", 100, 600, 14, 7, 30);
         var sales = new List<DailySaleSample> { new(AsOf, 140) }; // 10/day => need 510 total, have 700
 
         var result = RestockForecastCalculator.Evaluate(input, sales, AsOf, windowDays: 14);
@@ -115,7 +115,7 @@ public sealed class RestockForecastCalculatorTests
     public void Evaluate_ThrowsArgumentOutOfRange_OnInvalidInputs(
         int onHand, int inbound, int leadTime, int safetyStock, int windowDays)
     {
-        var input = new SkuForecastInput("GG-TEST", onHand, inbound, leadTime, safetyStock);
+        var input = new SkuForecastInput("HV-TEST", onHand, inbound, leadTime, safetyStock);
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => RestockForecastCalculator.Evaluate(input, [], AsOf, windowDays));

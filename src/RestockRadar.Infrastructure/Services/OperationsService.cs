@@ -86,6 +86,8 @@ public sealed record IngestSnapshotResultDto(
     ListingSnapshotDto Snapshot,
     IReadOnlyList<ListingRegressionAlert> DetectedAlerts);
 
+public sealed class InventoryAdjustmentException(string message) : Exception(message);
+
 public interface IOperationsService
 {
     Task<DashboardSummaryDto> GetDashboardAsync(int windowDays, CancellationToken cancellationToken = default);
@@ -288,13 +290,13 @@ public sealed class OperationsService(
         catch (OverflowException)
         {
             await transaction.RollbackAsync(cancellationToken);
-            throw new InvalidOperationException("Inventory adjustment exceeds supported integer bounds.");
+            throw new InventoryAdjustmentException("Inventory adjustment exceeds supported integer bounds.");
         }
 
         if (nextOnHand < 0)
         {
             await transaction.RollbackAsync(cancellationToken);
-            throw new InvalidOperationException($"Adjustment of {deltaUnits} would result in negative inventory (current on-hand: {previousOnHand}).");
+            throw new InventoryAdjustmentException($"Adjustment of {deltaUnits} would result in negative inventory (current on-hand: {previousOnHand}).");
         }
 
         var now = DateTime.UtcNow;

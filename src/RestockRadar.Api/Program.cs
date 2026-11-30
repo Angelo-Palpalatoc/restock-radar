@@ -1,7 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using RestockRadar.Api.Contracts;
@@ -40,14 +42,34 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 builder.Services.AddRestockRadarInfrastructure(builder.Configuration);
 
-var postgresConnection = builder.Configuration.GetConnectionString("Postgres")
-    ?? throw new InvalidOperationException("ConnectionStrings:Postgres must be configured.");
+var postgresConnection = builder.Configuration.GetConnectionString("Postgres");
+if (string.IsNullOrWhiteSpace(postgresConnection))
+{
+    throw new InvalidOperationException("ConnectionStrings:Postgres must be configured.");
+}
+
 var mongoOptions = builder.Configuration.GetSection(MongoOptions.SectionName).Get<MongoOptions>() ?? new MongoOptions();
+if (string.IsNullOrWhiteSpace(mongoOptions.ConnectionString))
+{
+    throw new InvalidOperationException("Mongo:ConnectionString must be configured.");
+}
 
 builder.Services.AddHealthChecks()
     .AddCheck("self", () => HealthCheckResult.Healthy("API process running"), tags: ["live"])
     .AddNpgSql(postgresConnection, name: "postgres", tags: ["ready"])
     .AddMongoDb(mongoOptions.ConnectionString, mongoDatabaseName: mongoOptions.DatabaseName, name: "mongodb", tags: ["ready"]);
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("writes", limiter =>
+    {
+        limiter.PermitLimit = 60;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+        limiter.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+    });
+});
 
 var allowedOriginsRaw = builder.Configuration["Cors:AllowedOrigins"] ?? "http://localhost:5173";
 var allowedOrigins = allowedOriginsRaw
@@ -58,18 +80,25 @@ builder.Services.AddCors(options =>
     options.AddPolicy("Frontend", policy =>
     {
         policy.WithOrigins(allowedOrigins)
-            .AllowAnyHeader()
-            .AllowAnyMethod();
+            .WithMethods("GET", "POST", "OPTIONS")
+            .WithHeaders("Content-Type", "Accept");
     });
 });
 
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    await next();
+});
 app.UseSerilogRequestLogging();
 app.UseCors("Frontend");
+app.UseRateLimiter();
 
-if (app.Environment.IsDevelopment() || app.Configuration.GetValue("EnableSwagger", true))
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue("EnableSwagger", false))
 {
     app.UseSwagger();
     app.UseSwaggerUI();
@@ -81,7 +110,7 @@ using (var scope = app.Services.CreateScope())
     var mongoStore = scope.ServiceProvider.GetRequiredService<IMarketplaceSnapshotStore>();
     await mongoStore.EnsureIndexesAsync();
 
-    if (app.Configuration.GetValue("AutoMigrateAndSeed", true))
+    if (app.Configuration.GetValue("AutoMigrateAndSeed", false))
     {
         var db = scope.ServiceProvider.GetRequiredService<RestockRadarDbContext>();
         await db.Database.MigrateAsync();
@@ -91,15 +120,17 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+var exposeHealthDescriptions = app.Environment.IsDevelopment();
+
 app.MapHealthChecks("/health/live", new HealthCheckOptions
 {
     Predicate = check => check.Tags.Contains("live"),
-    ResponseWriter = WriteHealthJsonAsync
+    ResponseWriter = (ctx, report) => WriteHealthJsonAsync(ctx, report, exposeHealthDescriptions)
 });
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
-    ResponseWriter = WriteHealthJsonAsync
+    ResponseWriter = (ctx, report) => WriteHealthJsonAsync(ctx, report, exposeHealthDescriptions)
 });
 
 var api = app.MapGroup("/api").WithOpenApi();
@@ -170,7 +201,7 @@ api.MapPost("/skus/{skuCode}/inventory-adjustments", async (
             ? Results.Problem(title: "SKU not found", detail: $"SKU '{skuCode}' was not found.", statusCode: StatusCodes.Status404NotFound)
             : Results.Ok(updated);
     }
-    catch (InvalidOperationException ex)
+    catch (InventoryAdjustmentException ex)
     {
         return Results.Problem(
             title: "Invalid inventory adjustment",
@@ -178,6 +209,7 @@ api.MapPost("/skus/{skuCode}/inventory-adjustments", async (
             statusCode: StatusCodes.Status400BadRequest);
     }
 })
+.RequireRateLimiting("writes")
 .WithName("AdjustSkuInventory")
 .WithTags("SKUs")
 .Produces<SkuOverviewDto>(StatusCodes.Status200OK)
@@ -192,6 +224,20 @@ api.MapPost("/skus/{skuCode}/snapshots", async (
 {
     var normalizedRequest = request with { Channel = request.Channel?.Trim() ?? string.Empty };
     var errors = ValidateModel(normalizedRequest);
+
+    if (normalizedRequest.Attributes is not null)
+    {
+        if (normalizedRequest.Attributes.Count > 20)
+        {
+            errors["attributes"] = ["Attributes may contain at most 20 entries."];
+        }
+        else if (normalizedRequest.Attributes.Any(kvp =>
+            string.IsNullOrWhiteSpace(kvp.Key) || kvp.Key.Length > 64 || (kvp.Value?.Length ?? 0) > 256))
+        {
+            errors["attributes"] = ["Attribute keys must be 1-64 characters and values at most 256 characters."];
+        }
+    }
+
     if (errors.Count > 0)
     {
         return Results.ValidationProblem(errors);
@@ -211,6 +257,7 @@ api.MapPost("/skus/{skuCode}/snapshots", async (
         ? Results.Problem(title: "SKU not found", detail: $"SKU '{skuCode}' was not found.", statusCode: StatusCodes.Status404NotFound)
         : Results.Created($"/api/skus/{Uri.EscapeDataString(result.Snapshot.SkuCode)}", result);
 })
+.RequireRateLimiting("writes")
 .WithName("IngestListingSnapshot")
 .WithTags("Listings")
 .Produces<IngestSnapshotResultDto>(StatusCodes.Status201Created)
@@ -235,7 +282,7 @@ static Dictionary<string, string[]> ValidateModel<T>(T model) where T : notnull
         .ToDictionary(g => g.Key, g => g.Select(x => x.Error).ToArray(), StringComparer.OrdinalIgnoreCase);
 }
 
-static Task WriteHealthJsonAsync(HttpContext context, HealthReport report)
+static Task WriteHealthJsonAsync(HttpContext context, HealthReport report, bool exposeDescriptions)
 {
     context.Response.ContentType = "application/json; charset=utf-8";
 
@@ -248,7 +295,7 @@ static Task WriteHealthJsonAsync(HttpContext context, HealthReport report)
             name = entry.Key,
             status = entry.Value.Status.ToString(),
             durationMs = Math.Round(entry.Value.Duration.TotalMilliseconds, 1),
-            description = entry.Value.Description
+            description = exposeDescriptions ? entry.Value.Description : null
         })
     };
 

@@ -11,11 +11,11 @@ public sealed class ReviewThemeAnalyzerTests
     {
         var reviews = new List<ReviewRecord>
         {
-            new("GG-MAT-2436", "Amazon US", 5, "Love it", "Never slips and zero smell.", Now),
-            new("GG-MAT-2436", "Amazon US", 2, "Slides on tile", "The backing slips on hardwood and tile floors.", Now),
-            new("GG-MAT-2436", "Amazon US", 1, "Dangerous", "Keeps sliding around in the kitchen.", Now),
-            new("GG-MAT-2436", "Amazon US", 2, "Edges won't lay flat", "Corners curl up right out of the box.", Now),
-            new("GG-MAT-2436", "Amazon US", 3, "Strong chemical odor", "Had a rubber smell for three days.", Now),
+            new("HV-MAT-2436", "Amazon US", 5, "Love it", "Never slips and zero smell.", Now),
+            new("HV-MAT-2436", "Amazon US", 2, "Slides on tile", "The backing slips on hardwood and tile floors.", Now),
+            new("HV-MAT-2436", "Amazon US", 1, "Dangerous", "Keeps sliding around in the kitchen.", Now),
+            new("HV-MAT-2436", "Amazon US", 2, "Edges won't lay flat", "Corners curl up right out of the box.", Now),
+            new("HV-MAT-2436", "Amazon US", 3, "Strong chemical odor", "Had a rubber smell for three days.", Now),
         };
 
         var analyzer = new DeterministicReviewThemeAnalyzer();
@@ -38,7 +38,7 @@ public sealed class ReviewThemeAnalyzerTests
     {
         var reviews = new List<ReviewRecord>
         {
-            new("GG-MAT-2436", "Amazon US", 2, "Nothing special", "No real benefit over cheaper mats right out of the box.", Now),
+            new("HV-MAT-2436", "Amazon US", 2, "Nothing special", "No real benefit over cheaper mats right out of the box.", Now),
         };
 
         var analyzer = new DeterministicReviewThemeAnalyzer();
@@ -53,8 +53,8 @@ public sealed class ReviewThemeAnalyzerTests
     {
         var reviews = new List<ReviewRecord>
         {
-            new("GG-BOWL-LG", "Amazon US", 5, "Great bowl", "Heavy stainless steel, doesn't move.", Now),
-            new("GG-BOWL-LG", "Amazon US", 4, "Solid", "Good value for the price.", Now),
+            new("HV-BOWL-LG", "Amazon US", 5, "Great bowl", "Heavy stainless steel, doesn't move.", Now),
+            new("HV-BOWL-LG", "Amazon US", 4, "Solid", "Good value for the price.", Now),
         };
 
         var analyzer = new DeterministicReviewThemeAnalyzer();

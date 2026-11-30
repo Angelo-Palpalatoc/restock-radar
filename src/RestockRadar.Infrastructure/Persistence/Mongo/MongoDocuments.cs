@@ -6,7 +6,7 @@ namespace RestockRadar.Infrastructure.Persistence.Mongo;
 public sealed class MongoOptions
 {
     public const string SectionName = "Mongo";
-    public string ConnectionString { get; set; } = "mongodb://radar:radar_dev_password@localhost:27017/?authSource=admin";
+    public string ConnectionString { get; set; } = string.Empty;
     public string DatabaseName { get; set; } = "restock_radar";
 }
 

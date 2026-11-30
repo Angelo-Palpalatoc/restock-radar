@@ -10,4 +10,5 @@ aidlc/
 docs/
 *.md
 .env*
+**/appsettings.*.local.json
 docker-compose.yml

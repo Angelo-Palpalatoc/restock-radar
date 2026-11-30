@@ -27,11 +27,16 @@ public static class ServiceCollectionExtensions
             options.UseNpgsql(postgresConnection));
 
         var mongoSection = configuration.GetSection(MongoOptions.SectionName);
+        var mongoConnection = mongoSection["ConnectionString"];
+        if (string.IsNullOrWhiteSpace(mongoConnection))
+        {
+            throw new InvalidOperationException("Mongo:ConnectionString must be configured.");
+        }
+
         services.Configure<MongoOptions>(opts =>
         {
-            var conn = mongoSection["ConnectionString"];
+            opts.ConnectionString = mongoConnection;
             var dbName = mongoSection["DatabaseName"];
-            if (!string.IsNullOrWhiteSpace(conn)) opts.ConnectionString = conn;
             if (!string.IsNullOrWhiteSpace(dbName)) opts.DatabaseName = dbName;
         });
         services.AddSingleton<IMongoClient>(sp =>
