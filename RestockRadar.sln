@@ -1,0 +1,57 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{AED51346-BFC0-4B0E-BAD9-6FD6E86263F5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RestockRadar.Domain", "src\RestockRadar.Domain\RestockRadar.Domain.csproj", "{29CC3FE2-676E-4067-9C49-182F13031E54}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RestockRadar.Infrastructure", "src\RestockRadar.Infrastructure\RestockRadar.Infrastructure.csproj", "{3BE74B0E-C945-4075-BA66-CCED15D25EF4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RestockRadar.Api", "src\RestockRadar.Api\RestockRadar.Api.csproj", "{4E877324-F896-4335-9B61-770523168D3C}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{3576229C-03C2-4DB3-BAAE-0A1F031B1FC1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RestockRadar.Domain.Tests", "tests\RestockRadar.Domain.Tests\RestockRadar.Domain.Tests.csproj", "{879A0F8D-5E6F-45AB-BD1C-46E02E73AB08}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RestockRadar.Api.IntegrationTests", "tests\RestockRadar.Api.IntegrationTests\RestockRadar.Api.IntegrationTests.csproj", "{66576B8C-F069-4DA0-BAAB-C4DE08EAEAF8}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{29CC3FE2-676E-4067-9C49-182F13031E54}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{29CC3FE2-676E-4067-9C49-182F13031E54}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{29CC3FE2-676E-4067-9C49-182F13031E54}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{29CC3FE2-676E-4067-9C49-182F13031E54}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3BE74B0E-C945-4075-BA66-CCED15D25EF4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3BE74B0E-C945-4075-BA66-CCED15D25EF4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3BE74B0E-C945-4075-BA66-CCED15D25EF4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3BE74B0E-C945-4075-BA66-CCED15D25EF4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4E877324-F896-4335-9B61-770523168D3C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4E877324-F896-4335-9B61-770523168D3C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4E877324-F896-4335-9B61-770523168D3C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4E877324-F896-4335-9B61-770523168D3C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{879A0F8D-5E6F-45AB-BD1C-46E02E73AB08}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{879A0F8D-5E6F-45AB-BD1C-46E02E73AB08}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{879A0F8D-5E6F-45AB-BD1C-46E02E73AB08}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{879A0F8D-5E6F-45AB-BD1C-46E02E73AB08}.Release|Any CPU.Build.0 = Release|Any CPU
+		{66576B8C-F069-4DA0-BAAB-C4DE08EAEAF8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{66576B8C-F069-4DA0-BAAB-C4DE08EAEAF8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{66576B8C-F069-4DA0-BAAB-C4DE08EAEAF8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{66576B8C-F069-4DA0-BAAB-C4DE08EAEAF8}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{29CC3FE2-676E-4067-9C49-182F13031E54} = {AED51346-BFC0-4B0E-BAD9-6FD6E86263F5}
+		{3BE74B0E-C945-4075-BA66-CCED15D25EF4} = {AED51346-BFC0-4B0E-BAD9-6FD6E86263F5}
+		{4E877324-F896-4335-9B61-770523168D3C} = {AED51346-BFC0-4B0E-BAD9-6FD6E86263F5}
+		{879A0F8D-5E6F-45AB-BD1C-46E02E73AB08} = {3576229C-03C2-4DB3-BAAE-0A1F031B1FC1}
+		{66576B8C-F069-4DA0-BAAB-C4DE08EAEAF8} = {3576229C-03C2-4DB3-BAAE-0A1F031B1FC1}
+	EndGlobalSection
+EndGlobal
