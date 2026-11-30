@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend (.NET 8 + Testcontainers)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore & Build (Warnings as Errors)
+        run: dotnet build RestockRadar.sln --configuration Release
+
+      - name: Run Domain Unit Tests (TDD)
+        run: dotnet test tests/RestockRadar.Domain.Tests --configuration Release --no-build --verbosity normal
+
+      - name: Run Polyglot Integration Tests (Postgres + MongoDB Testcontainers)
+        run: dotnet test tests/RestockRadar.Api.IntegrationTests --configuration Release --no-build --verbosity normal
+
+  frontend:
+    name: Frontend (React + TypeScript + Vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit & Component Tests
+        run: npm test
+
+      - name: Production Build
+        run: npm run build
