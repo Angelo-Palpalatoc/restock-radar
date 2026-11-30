@@ -21,3 +21,8 @@ This log captures where engineering judgment overrode default AI scaffolding cho
 - **Default proposal:** Store everything in Postgres with `jsonb` columns, or store everything in MongoDB.
 - **Override:** Kept inventory counts, daily sales ledger, and adjustments in PostgreSQL (strict relational integrity, composite `(sku_id, sale_date)` index, transactional updates) and marketplace snapshots/reviews in MongoDB (variable omnichannel schemas + native TTL expiry).
 - **Why:** Demonstrates deliberate polyglot persistence driven by access patterns rather than tech-stack checkbox stuffing.
+
+## Override 5: Hardened concurrent stock updates & word-boundary review clustering after review
+- **Default proposal:** Unlocked EF Core read-modify-write for stock adjustments and `.Contains(...)` keyword matching for review themes.
+- **Override:** Wrapped `AdjustInventoryAsync` in a Postgres transaction using `SELECT ... FOR UPDATE` + `checked(...)` arithmetic, enforced `Validator.TryValidateObject` in Minimal API handlers, decoupled MongoDB TTL index creation from demo seeding, and replaced substring `.Contains` with compiled word-boundary `\b...\b` regexes.
+- **Why:** Prevents silent lost-update races on simultaneous stock adjustments, eliminates false-positive defect tags (e.g., `"out of the box"` triggering packaging damage), and ensures production TTL indexes exist even when `AutoMigrateAndSeed=false`.

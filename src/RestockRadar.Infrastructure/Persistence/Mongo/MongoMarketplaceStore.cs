@@ -7,8 +7,10 @@ public interface IMarketplaceSnapshotStore
 {
     Task EnsureIndexesAsync(CancellationToken cancellationToken = default);
     Task<bool> HasSnapshotsAsync(CancellationToken cancellationToken = default);
+    Task<bool> HasReviewsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ListingSnapshotDocument>> GetAllSnapshotsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ListingSnapshotDocument>> GetSnapshotsForSkuAsync(string skuCode, int limit = 20, CancellationToken cancellationToken = default);
+    Task<ListingSnapshotDocument?> GetLatestSnapshotForChannelAsync(string skuCode, string channel, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ProductReviewDocument>> GetAllReviewsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ProductReviewDocument>> GetReviewsForSkuAsync(string skuCode, CancellationToken cancellationToken = default);
     Task InsertSnapshotsAsync(IEnumerable<ListingSnapshotDocument> snapshots, CancellationToken cancellationToken = default);
@@ -67,6 +69,12 @@ public sealed class MongoMarketplaceStore : IMarketplaceSnapshotStore
         return count > 0;
     }
 
+    public async Task<bool> HasReviewsAsync(CancellationToken cancellationToken = default)
+    {
+        var count = await _reviews.CountDocumentsAsync(FilterDefinition<ProductReviewDocument>.Empty, new CountOptions { Limit = 1 }, cancellationToken);
+        return count > 0;
+    }
+
     public async Task<IReadOnlyList<ListingSnapshotDocument>> GetAllSnapshotsAsync(CancellationToken cancellationToken = default)
     {
         return await _snapshots
@@ -82,6 +90,16 @@ public sealed class MongoMarketplaceStore : IMarketplaceSnapshotStore
             .SortByDescending(d => d.CapturedAtUtc)
             .Limit(limit)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<ListingSnapshotDocument?> GetLatestSnapshotForChannelAsync(string skuCode, string channel, CancellationToken cancellationToken = default)
+    {
+        // Uses compound index { SkuCode: 1, Channel: 1, CapturedAtUtc: -1 } directly.
+        return await _snapshots
+            .Find(d => d.SkuCode == skuCode && d.Channel == channel)
+            .SortByDescending(d => d.CapturedAtUtc)
+            .Limit(1)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<ProductReviewDocument>> GetAllReviewsAsync(CancellationToken cancellationToken = default)

@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace RestockRadar.Domain.Reviews;
 
 public sealed record ReviewRecord(
@@ -30,14 +32,15 @@ public sealed class DeterministicReviewThemeAnalyzer : IReviewThemeAnalyzer
     private const int NegativeRatingCutoff = 3;
     private const int MaxExcerptsPerTheme = 3;
 
-    private static readonly (string Theme, string[] Keywords)[] ThemeRules =
+    // Word-boundary regex patterns prevent false positives (e.g., "out of the box", "nothing", "benefit").
+    private static readonly (string Theme, Regex Pattern)[] ThemeRules =
     [
-        ("Slipping / Grip Failure", ["slip", "slips", "slippery", "slide", "slides", "sliding", "grip", "moves around", "doesn't stay"]),
-        ("Edge Curling / Warping", ["curl", "curls", "curling", "warp", "warped", "lay flat", "lie flat", "corners lift", "wrinkle"]),
-        ("Odor / Off-Gassing", ["odor", "smell", "chemical", "fumes", "stink", "rubber smell", "plastic smell"]),
-        ("Sizing / Fit Mismatch", ["too small", "too big", "size", "sizing", "shorter than", "smaller than", "dimensions", "fit"]),
-        ("Durability / Stitching", ["peel", "peeling", "tear", "torn", "fray", "fraying", "stitch", "fell apart", "cracked", "thin"]),
-        ("Packaging / Damage", ["damaged", "bent", "creased", "box", "packaging", "ripped open", "stained"]),
+        ("Slipping / Grip Failure", BuildPattern("slip", "slips", "slippery", "slide", "slides", "sliding", "grip", "moves around", "doesn't stay")),
+        ("Edge Curling / Warping", BuildPattern("curl", "curls", "curling", "warp", "warped", "lay flat", "lie flat", "corners lift", "wrinkle")),
+        ("Odor / Off-Gassing", BuildPattern("odor", "smell", "chemical", "fumes", "stink", "rubber smell", "plastic smell")),
+        ("Sizing / Fit Mismatch", BuildPattern("too small", "too big", "sizing", "shorter than", "smaller than", "dimensions", "size feels", "doesn't fit", "didn't fit")),
+        ("Durability / Stitching", BuildPattern("peel", "peeling", "peeled", "tear", "tearing", "torn", "fray", "fraying", "stitch", "stitching", "fell apart", "cracked")),
+        ("Packaging / Damage", BuildPattern("damaged", "crushed", "bent", "creased", "creases", "packaging", "ripped open", "stained", "damaged box", "box was damaged")),
     ];
 
     public ReviewThemeSummary Analyze(IReadOnlyList<ReviewRecord> reviews)
@@ -61,9 +64,9 @@ public sealed class DeterministicReviewThemeAnalyzer : IReviewThemeAnalyzer
             var searchableText = $"{review.Title} {review.Body}";
             var matchedAny = false;
 
-            foreach (var (theme, keywords) in ThemeRules)
+            foreach (var (theme, pattern) in ThemeRules)
             {
-                if (keywords.Any(k => searchableText.Contains(k, StringComparison.OrdinalIgnoreCase)))
+                if (pattern.IsMatch(searchableText))
                 {
                     AddExcerpt(buckets, theme, FormatExcerpt(review));
                     matchedAny = true;
@@ -91,6 +94,12 @@ public sealed class DeterministicReviewThemeAnalyzer : IReviewThemeAnalyzer
             TotalReviewsAnalyzed: reviews.Count,
             NegativeReviewsCount: negativeReviews.Count,
             Themes: clusters);
+    }
+
+    private static Regex BuildPattern(params string[] terms)
+    {
+        var alternation = string.Join("|", terms.Select(Regex.Escape));
+        return new Regex($@"\b(?:{alternation})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
     }
 
     private static void AddExcerpt(Dictionary<string, List<string>> buckets, string theme, string excerpt)

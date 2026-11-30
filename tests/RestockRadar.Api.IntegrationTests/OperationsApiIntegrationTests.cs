@@ -122,6 +122,18 @@ public sealed class OperationsApiIntegrationTests(PolyglotStackFixture fixture)
     }
 
     [Fact]
+    public async Task AdjustInventory_RejectsOversizedReasonWith400Not500()
+    {
+        using var client = fixture.Factory.CreateClient();
+
+        var oversizedReason = new string('x', 250);
+        var request = new AdjustInventoryRequest(DeltaUnits: 5, Reason: oversizedReason);
+        var response = await client.PostAsJsonAsync("/api/skus/HV-BOWL-LG/inventory-adjustments", request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task IngestSnapshot_DetectsRegressionAgainstPreviousMongoSnapshot()
     {
         using var client = fixture.Factory.CreateClient();

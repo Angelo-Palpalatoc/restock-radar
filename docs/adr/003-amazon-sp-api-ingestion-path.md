@@ -8,7 +8,7 @@ Scraping Amazon storefront pages violates Amazon's Terms of Service, and obtaini
 
 ## Decision
 - v1 ships with a deterministic, synthetic home-goods catalog (bath mats, kitchen liners, non-slip pads, pet bowls) seeded idempotently into Postgres and MongoDB. No third-party trademarks, logos, or scraped data are used.
-- Snapshot and review ingestion sits behind `IMarketplaceSnapshotProvider`, allowing an Amazon SP-API (Catalog Items, Pricing, FBA Inventory, Orders) or Shopify webhook worker to plug in without changing domain logic or API contracts.
+- Snapshot and review persistence sits behind `IMarketplaceSnapshotStore`, allowing an Amazon SP-API (Catalog Items, Pricing, FBA Inventory, Orders) or Shopify webhook ingestion worker to plug in without changing domain logic or API contracts.
 
 ## Next Step for Production
 Implement `AmazonSpApiSnapshotProvider` using LWA OAuth token refresh, exponential backoff on `429 QuotaExceeded`, and a scheduled `BackgroundService` / queue worker that writes snapshots to MongoDB and daily order rollups to Postgres.

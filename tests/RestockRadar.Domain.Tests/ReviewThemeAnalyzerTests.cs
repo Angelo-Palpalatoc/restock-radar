@@ -29,6 +29,23 @@ public sealed class ReviewThemeAnalyzerTests
         Assert.Equal(0.50m, summary.Themes[0].ShareOfNegativeReviews);
         Assert.Contains(summary.Themes, t => t.Theme == "Edge Curling / Warping" && t.MentionCount == 1);
         Assert.Contains(summary.Themes, t => t.Theme == "Odor / Off-Gassing" && t.MentionCount == 1);
+        // "out of the box" must NOT false-positive as Packaging / Damage
+        Assert.DoesNotContain(summary.Themes, t => t.Theme == "Packaging / Damage");
+    }
+
+    [Fact]
+    public void Analyze_DoesNotFalsePositiveOnSubstringsLikeNothingOrBenefit()
+    {
+        var reviews = new List<ReviewRecord>
+        {
+            new("GG-MAT-2436", "Amazon US", 2, "Nothing special", "No real benefit over cheaper mats right out of the box.", Now),
+        };
+
+        var analyzer = new DeterministicReviewThemeAnalyzer();
+        var summary = analyzer.Analyze(reviews);
+
+        var cluster = Assert.Single(summary.Themes);
+        Assert.Equal("Other Quality Issue", cluster.Theme);
     }
 
     [Fact]

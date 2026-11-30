@@ -29,6 +29,10 @@ public sealed class DemoDataSeeder(
         if (!await mongoStore.HasSnapshotsAsync(cancellationToken))
         {
             await mongoStore.InsertSnapshotsAsync(BuildSyntheticSnapshots(now), cancellationToken);
+        }
+
+        if (!await mongoStore.HasReviewsAsync(cancellationToken))
+        {
             await mongoStore.InsertReviewsAsync(BuildSyntheticReviews(now), cancellationToken);
         }
     }

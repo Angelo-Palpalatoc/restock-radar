@@ -145,7 +145,7 @@ public sealed class OperationsService(
             var forecast = EvaluateForecast(sku, skuSales, today, clampedWindow);
 
             snapshotsBySku.TryGetValue(sku.SkuCode, out var skuSnapshots);
-            var latestSnapshot = skuSnapshots?.FirstOrDefault();
+            var latestSnapshot = SelectPrimarySnapshot(skuSnapshots, sku.PrimaryChannel);
             var skuAlerts = DetectLatestChannelAlerts(skuSnapshots);
             allAlerts.AddRange(skuAlerts);
 
@@ -200,12 +200,24 @@ public sealed class OperationsService(
 
         if (sku is null) return null;
 
-        var dailySales = await dbContext.DailySales
+        var recordedSales = await dbContext.DailySales
             .AsNoTracking()
             .Where(s => s.SkuId == sku.Id && s.SaleDate >= chartStart && s.SaleDate <= today)
             .OrderBy(s => s.SaleDate)
             .Select(s => new DailySalePointDto(s.SaleDate, s.UnitsSold, s.RevenueUsd))
             .ToListAsync(cancellationToken);
+
+        // Zero-fill missing dates so sparklines and chart averages match the zero-day velocity invariant.
+        var salesByDate = recordedSales.ToDictionary(d => d.SaleDate);
+        var totalChartDays = today.DayNumber - chartStart.DayNumber + 1;
+        var dailySales = new List<DailySalePointDto>(totalChartDays);
+        for (var i = 0; i < totalChartDays; i++)
+        {
+            var date = chartStart.AddDays(i);
+            dailySales.Add(salesByDate.TryGetValue(date, out var existing)
+                ? existing
+                : new DailySalePointDto(date, 0, 0m));
+        }
 
         var adjustments = await dbContext.InventoryAdjustments
             .AsNoTracking()
@@ -215,7 +227,7 @@ public sealed class OperationsService(
             .Select(a => new InventoryAdjustmentDto(a.Id, a.DeltaUnits, a.PreviousOnHand, a.NewOnHand, a.Reason, a.CreatedAtUtc))
             .ToListAsync(cancellationToken);
 
-        var snapshots = await mongoStore.GetSnapshotsForSkuAsync(sku.SkuCode, limit: 20, cancellationToken);
+        var snapshots = await mongoStore.GetSnapshotsForSkuAsync(sku.SkuCode, limit: 50, cancellationToken);
         var reviewDocs = await mongoStore.GetReviewsForSkuAsync(sku.SkuCode, cancellationToken);
         var reviewRecords = reviewDocs.Select(MapReview).ToList();
 
@@ -227,7 +239,7 @@ public sealed class OperationsService(
 
         var alerts = DetectLatestChannelAlerts(snapshots);
         var reviewSummary = reviewThemeAnalyzer.Analyze(reviewRecords);
-        var overview = MapOverview(sku, forecast, snapshots.Count > 0 ? snapshots[0] : null, alerts.Count, reviewSummary.NegativeReviewsCount);
+        var overview = MapOverview(sku, forecast, SelectPrimarySnapshot(snapshots, sku.PrimaryChannel), alerts.Count, reviewSummary.NegativeReviewsCount);
 
         return new SkuDetailDto(
             Overview: overview,
@@ -252,13 +264,36 @@ public sealed class OperationsService(
             throw new ArgumentException("Adjustment reason is required.", nameof(reason));
 
         var normalizedCode = skuCode.Trim().ToUpperInvariant();
-        var sku = await dbContext.Skus.FirstOrDefaultAsync(s => s.SkuCode == normalizedCode, cancellationToken);
-        if (sku is null) return null;
+        var trimmedReason = reason.Trim();
+
+        // Serialize concurrent adjustments on the same SKU row via SELECT ... FOR UPDATE to prevent lost updates.
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var sku = await dbContext.Skus
+            .FromSqlInterpolated($"SELECT * FROM skus WHERE sku_code = {normalizedCode} FOR UPDATE")
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (sku is null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return null;
+        }
 
         var previousOnHand = sku.OnHandUnits;
-        var nextOnHand = previousOnHand + deltaUnits;
+        int nextOnHand;
+        try
+        {
+            nextOnHand = checked(previousOnHand + deltaUnits);
+        }
+        catch (OverflowException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw new InvalidOperationException("Inventory adjustment exceeds supported integer bounds.");
+        }
+
         if (nextOnHand < 0)
         {
+            await transaction.RollbackAsync(cancellationToken);
             throw new InvalidOperationException($"Adjustment of {deltaUnits} would result in negative inventory (current on-hand: {previousOnHand}).");
         }
 
@@ -272,11 +307,12 @@ public sealed class OperationsService(
             DeltaUnits = deltaUnits,
             PreviousOnHand = previousOnHand,
             NewOnHand = nextOnHand,
-            Reason = reason.Trim(),
+            Reason = trimmedReason,
             CreatedAtUtc = now
         });
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         var detail = await GetSkuDetailAsync(sku.SkuCode, windowDays, cancellationToken);
         return detail?.Overview;
@@ -290,17 +326,16 @@ public sealed class OperationsService(
         ArgumentNullException.ThrowIfNull(input);
 
         var normalizedCode = skuCode.Trim().ToUpperInvariant();
+        var normalizedChannel = input.Channel.Trim();
         var exists = await dbContext.Skus.AnyAsync(s => s.SkuCode == normalizedCode, cancellationToken);
         if (!exists) return null;
 
-        var existingSnapshots = await mongoStore.GetSnapshotsForSkuAsync(normalizedCode, limit: 10, cancellationToken);
-        var previousForChannel = existingSnapshots.FirstOrDefault(s =>
-            string.Equals(s.Channel, input.Channel, StringComparison.OrdinalIgnoreCase));
+        var previousForChannel = await mongoStore.GetLatestSnapshotForChannelAsync(normalizedCode, normalizedChannel, cancellationToken);
 
         var doc = new ListingSnapshotDocument
         {
             SkuCode = normalizedCode,
-            Channel = input.Channel.Trim(),
+            Channel = normalizedChannel,
             CapturedAtUtc = DateTime.UtcNow,
             PriceUsd = input.PriceUsd,
             Rating = input.Rating,
@@ -344,6 +379,23 @@ public sealed class OperationsService(
             sku.TargetCoverDays);
 
         return RestockForecastCalculator.Evaluate(input, sales, asOfDate, windowDays);
+    }
+
+    private static ListingSnapshotDocument? SelectPrimarySnapshot(
+        IReadOnlyList<ListingSnapshotDocument>? snapshots,
+        string primaryChannel)
+    {
+        if (snapshots is null || snapshots.Count == 0) return null;
+
+        foreach (var snapshot in snapshots)
+        {
+            if (string.Equals(snapshot.Channel, primaryChannel, StringComparison.OrdinalIgnoreCase))
+            {
+                return snapshot;
+            }
+        }
+
+        return snapshots[0];
     }
 
     private static List<ListingRegressionAlert> DetectLatestChannelAlerts(IReadOnlyList<ListingSnapshotDocument>? snapshots)

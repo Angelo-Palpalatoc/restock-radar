@@ -1,4 +1,4 @@
-using System.Globalization;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -11,6 +11,7 @@ using RestockRadar.Infrastructure.Persistence.Postgres;
 using RestockRadar.Infrastructure.Seeding;
 using RestockRadar.Infrastructure.Services;
 using Serilog;
+using Serilog.Formatting.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,7 +19,7 @@ builder.Host.UseSerilog((context, services, configuration) => configuration
     .ReadFrom.Configuration(context.Configuration)
     .ReadFrom.Services(services)
     .Enrich.FromLogContext()
-    .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture));
+    .WriteTo.Console(new JsonFormatter(renderMessage: true)));
 
 builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
@@ -74,15 +75,20 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("EnableSwagger
     app.UseSwaggerUI();
 }
 
-// Apply migrations and idempotently seed demo catalog on startup unless explicitly disabled.
-if (app.Configuration.GetValue("AutoMigrateAndSeed", true))
+// Always guarantee MongoDB lookup & 180-day TTL indexes exist even when demo seeding is disabled.
+using (var scope = app.Services.CreateScope())
 {
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<RestockRadarDbContext>();
-    await db.Database.MigrateAsync();
+    var mongoStore = scope.ServiceProvider.GetRequiredService<IMarketplaceSnapshotStore>();
+    await mongoStore.EnsureIndexesAsync();
 
-    var seeder = scope.ServiceProvider.GetRequiredService<DemoDataSeeder>();
-    await seeder.SeedIfEmptyAsync();
+    if (app.Configuration.GetValue("AutoMigrateAndSeed", true))
+    {
+        var db = scope.ServiceProvider.GetRequiredService<RestockRadarDbContext>();
+        await db.Database.MigrateAsync();
+
+        var seeder = scope.ServiceProvider.GetRequiredService<DemoDataSeeder>();
+        await seeder.SeedIfEmptyAsync();
+    }
 }
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions
@@ -129,12 +135,14 @@ api.MapGet("/skus/{skuCode}", async (string skuCode, int? windowDays, IOperation
     }
 
     var detail = await ops.GetSkuDetailAsync(skuCode, days, ct);
-    return detail is null ? Results.NotFound(new { error = $"SKU '{skuCode}' was not found." }) : Results.Ok(detail);
+    return detail is null
+        ? Results.Problem(title: "SKU not found", detail: $"SKU '{skuCode}' was not found.", statusCode: StatusCodes.Status404NotFound)
+        : Results.Ok(detail);
 })
 .WithName("GetSkuDetail")
 .WithTags("SKUs")
 .Produces<SkuDetailDto>(StatusCodes.Status200OK)
-.Produces(StatusCodes.Status404NotFound);
+.ProducesProblem(StatusCodes.Status404NotFound);
 
 api.MapPost("/skus/{skuCode}/inventory-adjustments", async (
     string skuCode,
@@ -142,27 +150,24 @@ api.MapPost("/skus/{skuCode}/inventory-adjustments", async (
     IOperationsService ops,
     CancellationToken ct) =>
 {
-    if (request.DeltaUnits == 0)
+    var trimmedReason = request.Reason?.Trim() ?? string.Empty;
+    var normalizedRequest = request with { Reason = trimmedReason };
+    var errors = ValidateModel(normalizedRequest);
+    if (normalizedRequest.DeltaUnits == 0)
     {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            ["deltaUnits"] = ["Delta units must be non-zero."]
-        });
+        errors["deltaUnits"] = ["Delta units must be non-zero."];
     }
 
-    if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length < 3)
+    if (errors.Count > 0)
     {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            ["reason"] = ["A reason of at least 3 characters is required."]
-        });
+        return Results.ValidationProblem(errors);
     }
 
     try
     {
-        var updated = await ops.AdjustInventoryAsync(skuCode, request.DeltaUnits, request.Reason, request.WindowDays, ct);
+        var updated = await ops.AdjustInventoryAsync(skuCode, normalizedRequest.DeltaUnits, normalizedRequest.Reason, normalizedRequest.WindowDays, ct);
         return updated is null
-            ? Results.NotFound(new { error = $"SKU '{skuCode}' was not found." })
+            ? Results.Problem(title: "SKU not found", detail: $"SKU '{skuCode}' was not found.", statusCode: StatusCodes.Status404NotFound)
             : Results.Ok(updated);
     }
     catch (InvalidOperationException ex)
@@ -176,7 +181,7 @@ api.MapPost("/skus/{skuCode}/inventory-adjustments", async (
 .WithName("AdjustSkuInventory")
 .WithTags("SKUs")
 .Produces<SkuOverviewDto>(StatusCodes.Status200OK)
-.Produces(StatusCodes.Status404NotFound)
+.ProducesProblem(StatusCodes.Status404NotFound)
 .ProducesProblem(StatusCodes.Status400BadRequest);
 
 api.MapPost("/skus/{skuCode}/snapshots", async (
@@ -185,43 +190,50 @@ api.MapPost("/skus/{skuCode}/snapshots", async (
     IOperationsService ops,
     CancellationToken ct) =>
 {
-    if (string.IsNullOrWhiteSpace(request.Channel))
+    var normalizedRequest = request with { Channel = request.Channel?.Trim() ?? string.Empty };
+    var errors = ValidateModel(normalizedRequest);
+    if (errors.Count > 0)
     {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            ["channel"] = ["Channel is required."]
-        });
-    }
-
-    if (request.PriceUsd <= 0m || request.Rating < 1.0m || request.Rating > 5.0m || request.ReviewCount < 0)
-    {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            ["snapshot"] = ["Price must be > 0, rating between 1.0 and 5.0, and reviewCount >= 0."]
-        });
+        return Results.ValidationProblem(errors);
     }
 
     var input = new CreateSnapshotInput(
-        request.Channel,
-        request.PriceUsd,
-        request.Rating,
-        request.ReviewCount,
-        request.BuyBoxOwned,
-        request.BsrRank,
-        request.Attributes);
+        normalizedRequest.Channel,
+        normalizedRequest.PriceUsd,
+        normalizedRequest.Rating,
+        normalizedRequest.ReviewCount,
+        normalizedRequest.BuyBoxOwned,
+        normalizedRequest.BsrRank,
+        normalizedRequest.Attributes);
 
     var result = await ops.IngestSnapshotAsync(skuCode, input, ct);
     return result is null
-        ? Results.NotFound(new { error = $"SKU '{skuCode}' was not found." })
-        : Results.Created($"/api/skus/{skuCode}", result);
+        ? Results.Problem(title: "SKU not found", detail: $"SKU '{skuCode}' was not found.", statusCode: StatusCodes.Status404NotFound)
+        : Results.Created($"/api/skus/{Uri.EscapeDataString(result.Snapshot.SkuCode)}", result);
 })
 .WithName("IngestListingSnapshot")
 .WithTags("Listings")
 .Produces<IngestSnapshotResultDto>(StatusCodes.Status201Created)
-.Produces(StatusCodes.Status404NotFound)
+.ProducesProblem(StatusCodes.Status404NotFound)
 .ProducesValidationProblem();
 
 await app.RunAsync();
+
+static Dictionary<string, string[]> ValidateModel<T>(T model) where T : notnull
+{
+    var results = new List<ValidationResult>();
+    var context = new ValidationContext(model);
+    if (Validator.TryValidateObject(model, context, results, validateAllProperties: true))
+    {
+        return new Dictionary<string, string[]>(StringComparer.Ordinal);
+    }
+
+    return results
+        .SelectMany(r => (r.MemberNames.Any() ? r.MemberNames : ["request"])
+            .Select(member => (Member: member, Error: r.ErrorMessage ?? "Invalid value.")))
+        .GroupBy(x => x.Member, StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(g => g.Key, g => g.Select(x => x.Error).ToArray(), StringComparer.OrdinalIgnoreCase);
+}
 
 static Task WriteHealthJsonAsync(HttpContext context, HealthReport report)
 {
