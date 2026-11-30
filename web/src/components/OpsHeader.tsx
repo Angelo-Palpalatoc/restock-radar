@@ -31,8 +31,8 @@ export function OpsHeader({
     ? 'Unreachable'
     : (health?.status ?? 'Checking');
 
-  const pgStatus = getCheckStatus(health, 'postgres');
-  const mongoStatus = getCheckStatus(health, 'mongodb');
+  const pgStatus = healthError ? 'Unknown' : getCheckStatus(health, 'postgres');
+  const mongoStatus = healthError ? 'Unknown' : getCheckStatus(health, 'mongodb');
 
   const pillTone = healthError
     ? 'is-unhealthy'
@@ -44,12 +44,12 @@ export function OpsHeader({
           ? 'is-unhealthy'
           : '';
 
-  const statusTooltip = health
-    ? health.checks
-        .map((c) => `${c.name}: ${c.status} (${c.durationMs}ms)`)
-        .join(' | ')
-    : healthError
-      ? 'Unable to reach /health endpoint'
+  const statusTooltip = healthError
+    ? 'Unable to reach /health endpoint'
+    : health
+      ? health.checks
+          .map((c) => `${c.name}: ${c.status} (${c.durationMs}ms)`)
+          .join(' | ')
       : 'Checking service readiness';
 
   return (
@@ -102,7 +102,11 @@ export function OpsHeader({
           <div
             className={`health-pill ${pillTone}`}
             title={statusTooltip}
-            aria-label={`System health: ${overallStatus}, Postgres ${pgStatus}, MongoDB ${mongoStatus}`}
+            aria-label={
+              healthError
+                ? 'System health: Unreachable'
+                : `System health: ${overallStatus}, Postgres ${pgStatus}, MongoDB ${mongoStatus}`
+            }
           >
             <span className="health-dot" aria-hidden="true" />
             <span>{overallStatus}</span>

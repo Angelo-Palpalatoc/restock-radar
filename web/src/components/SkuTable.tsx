@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { RestockRiskLevel, SkuOverviewDto } from '../types/api';
 import {
   formatCurrency,
@@ -7,10 +7,22 @@ import {
   formatUnits,
   formatWholeCurrency,
   isAtRisk,
+  RISK_SORT_WEIGHT,
 } from '../utils/format';
 import { RiskBadge } from './RiskBadge';
 
 export type RiskFilter = 'All' | 'AtRisk' | RestockRiskLevel;
+
+type SortKey = 'risk' | 'onHand' | 'velocity' | 'daysOfCover' | 'reorderQty';
+type SortDirection = 'asc' | 'desc';
+
+const DEFAULT_SORT_DIRECTION: Record<SortKey, SortDirection> = {
+  risk: 'desc',
+  onHand: 'desc',
+  velocity: 'desc',
+  daysOfCover: 'asc',
+  reorderQty: 'desc',
+};
 
 const RISK_FILTERS: Array<{ value: RiskFilter; label: string }> = [
   { value: 'All', label: 'All' },
@@ -47,6 +59,28 @@ export function SkuTable({
   selectedSkuCode,
   onSelectSku,
 }: SkuTableProps) {
+  const [sortKey, setSortKey] = useState<SortKey>('risk');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+
+  const handleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDirection(DEFAULT_SORT_DIRECTION[key]);
+    }
+  };
+
+  const getAriaSort = (key: SortKey): 'ascending' | 'descending' | 'none' => {
+    if (sortKey !== key) return 'none';
+    return sortDirection === 'asc' ? 'ascending' : 'descending';
+  };
+
+  const getSortIndicator = (key: SortKey): string => {
+    if (sortKey !== key) return '↕';
+    return sortDirection === 'asc' ? '▲' : '▼';
+  };
+
   const channels = useMemo(() => {
     const unique = new Set(skus.map((s) => s.primaryChannel));
     return Array.from(unique).sort((a, b) => a.localeCompare(b));
@@ -102,6 +136,50 @@ export function SkuTable({
     });
   }, [skus, searchQuery, riskFilter, channelFilter]);
 
+  const sortedSkus = useMemo(() => {
+    const dir = sortDirection === 'asc' ? 1 : -1;
+
+    return [...filteredSkus].sort((a, b) => {
+      let diff = 0;
+
+      switch (sortKey) {
+        case 'risk': {
+          diff = (RISK_SORT_WEIGHT[a.riskLevel] - RISK_SORT_WEIGHT[b.riskLevel]) * dir;
+          if (diff === 0) {
+            const aCover = a.daysOfCover ?? Number.POSITIVE_INFINITY;
+            const bCover = b.daysOfCover ?? Number.POSITIVE_INFINITY;
+            if (aCover !== bCover) return aCover - bCover;
+          }
+          break;
+        }
+        case 'onHand':
+          diff = (a.onHandUnits - b.onHandUnits) * dir;
+          break;
+        case 'velocity':
+          diff = (a.averageDailySales - b.averageDailySales) * dir;
+          break;
+        case 'daysOfCover': {
+          if (a.daysOfCover === null && b.daysOfCover === null) {
+            diff = 0;
+          } else if (a.daysOfCover === null) {
+            return 1;
+          } else if (b.daysOfCover === null) {
+            return -1;
+          } else {
+            diff = (a.daysOfCover - b.daysOfCover) * dir;
+          }
+          break;
+        }
+        case 'reorderQty':
+          diff = (a.recommendedOrderUnits - b.recommendedOrderUnits) * dir;
+          break;
+      }
+
+      if (diff !== 0) return diff;
+      return a.skuCode.localeCompare(b.skuCode);
+    });
+  }, [filteredSkus, sortKey, sortDirection]);
+
   return (
     <section className="panel-card" aria-labelledby="sku-table-heading">
       <div className="panel-header">
@@ -110,7 +188,7 @@ export function SkuTable({
             SKU Inventory &amp; Restock Queue
           </h2>
           <span className="panel-subtitle tabular">
-            Showing {filteredSkus.length} of {skus.length} SKUs · {windowDays}d trailing velocity
+            Showing {sortedSkus.length} of {skus.length} SKUs · {windowDays}d trailing velocity
           </span>
         </div>
       </div>
@@ -175,24 +253,87 @@ export function SkuTable({
             <tr>
               <th scope="col">SKU / Product</th>
               <th scope="col">Channel</th>
-              <th scope="col" className="align-right">
-                On Hand
+              <th
+                scope="col"
+                className="align-right"
+                aria-sort={getAriaSort('onHand')}
+              >
+                <button
+                  type="button"
+                  className={`sort-header-btn ${sortKey === 'onHand' ? 'is-active' : ''}`}
+                  onClick={() => handleSort('onHand')}
+                >
+                  <span>On Hand</span>
+                  <span className="sort-indicator" aria-hidden="true">
+                    {getSortIndicator('onHand')}
+                  </span>
+                </button>
               </th>
-              <th scope="col" className="align-right">
-                Avg Daily Sales
+              <th
+                scope="col"
+                className="align-right"
+                aria-sort={getAriaSort('velocity')}
+              >
+                <button
+                  type="button"
+                  className={`sort-header-btn ${sortKey === 'velocity' ? 'is-active' : ''}`}
+                  onClick={() => handleSort('velocity')}
+                >
+                  <span>Velocity (Avg/Day)</span>
+                  <span className="sort-indicator" aria-hidden="true">
+                    {getSortIndicator('velocity')}
+                  </span>
+                </button>
               </th>
-              <th scope="col" className="align-right">
-                Days of Cover
+              <th
+                scope="col"
+                className="align-right"
+                aria-sort={getAriaSort('daysOfCover')}
+              >
+                <button
+                  type="button"
+                  className={`sort-header-btn ${sortKey === 'daysOfCover' ? 'is-active' : ''}`}
+                  onClick={() => handleSort('daysOfCover')}
+                >
+                  <span>Days of Cover</span>
+                  <span className="sort-indicator" aria-hidden="true">
+                    {getSortIndicator('daysOfCover')}
+                  </span>
+                </button>
               </th>
-              <th scope="col" className="align-right">
-                Reorder Qty
+              <th
+                scope="col"
+                className="align-right"
+                aria-sort={getAriaSort('reorderQty')}
+              >
+                <button
+                  type="button"
+                  className={`sort-header-btn ${sortKey === 'reorderQty' ? 'is-active' : ''}`}
+                  onClick={() => handleSort('reorderQty')}
+                >
+                  <span>Reorder Qty</span>
+                  <span className="sort-indicator" aria-hidden="true">
+                    {getSortIndicator('reorderQty')}
+                  </span>
+                </button>
               </th>
               <th scope="col">Listing</th>
-              <th scope="col">Risk</th>
+              <th scope="col" aria-sort={getAriaSort('risk')}>
+                <button
+                  type="button"
+                  className={`sort-header-btn ${sortKey === 'risk' ? 'is-active' : ''}`}
+                  onClick={() => handleSort('risk')}
+                >
+                  <span>Risk</span>
+                  <span className="sort-indicator" aria-hidden="true">
+                    {getSortIndicator('risk')}
+                  </span>
+                </button>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {filteredSkus.length === 0 ? (
+            {sortedSkus.length === 0 ? (
               <tr>
                 <td colSpan={8}>
                   <div className="state-box">
@@ -201,7 +342,7 @@ export function SkuTable({
                 </td>
               </tr>
             ) : (
-              filteredSkus.map((sku) => {
+              sortedSkus.map((sku) => {
                 const isSelected = selectedSkuCode === sku.skuCode;
                 const estLineCost = sku.recommendedOrderUnits * sku.unitCostUsd;
                 return (

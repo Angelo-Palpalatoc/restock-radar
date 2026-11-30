@@ -55,10 +55,13 @@ export function SkuDetailDrawer({
     setFormSuccess(null);
   }, [skuCode]);
 
-  // Focus close button on open & close on Escape key
+  // Focus close button only when opening or switching SKU
   useEffect(() => {
     closeButtonRef.current?.focus();
+  }, [skuCode]);
 
+  // Close on Escape key
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -270,7 +273,14 @@ export function SkuDetailDrawer({
                 </div>
               </section>
 
-              <section className="drawer-section" aria-label="28-day daily sales trend">
+              <section
+                className="drawer-section"
+                aria-label={
+                  detail.dailySales.length > 0
+                    ? `${detail.dailySales.length}-day daily sales trend`
+                    : 'Daily sales trend'
+                }
+              >
                 <h3 className="drawer-section-title">
                   <span>Daily Sales Trend</span>
                 </h3>

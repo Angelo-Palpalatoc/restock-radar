@@ -113,7 +113,7 @@ export function isAtRisk(level: RestockRiskLevel): boolean {
   return level === 'OutOfStock' || level === 'Critical' || level === 'Warning';
 }
 
-const RISK_SORT_WEIGHT: Record<RestockRiskLevel, number> = {
+export const RISK_SORT_WEIGHT: Record<RestockRiskLevel, number> = {
   OutOfStock: 4,
   Critical: 3,
   Warning: 2,

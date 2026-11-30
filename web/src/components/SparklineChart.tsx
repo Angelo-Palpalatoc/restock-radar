@@ -24,7 +24,8 @@ export function SparklineChart({ points }: SparklineChartProps) {
   const innerH = height - padY * 2;
 
   const units = points.map((p) => p.unitsSold);
-  const maxUnits = Math.max(...units, 1);
+  const peakUnits = Math.max(...units, 0);
+  const scaleMax = Math.max(peakUnits, 1);
   const totalUnits = units.reduce((sum, v) => sum + v, 0);
   const totalRevenue = points.reduce((sum, p) => sum + p.revenueUsd, 0);
   const avgUnits = totalUnits / points.length;
@@ -34,7 +35,7 @@ export function SparklineChart({ points }: SparklineChartProps) {
       points.length === 1
         ? width / 2
         : padX + (index / (points.length - 1)) * innerW;
-    const y = padY + innerH - (p.unitsSold / maxUnits) * innerH;
+    const y = padY + innerH - (p.unitsSold / scaleMax) * innerH;
     return { x, y, point: p };
   });
 
@@ -57,7 +58,7 @@ export function SparklineChart({ points }: SparklineChartProps) {
           <strong>{formatDecimal(avgUnits)}</strong>/day avg
         </span>
         <span>
-          Peak <strong>{formatUnits(maxUnits)}</strong>/day · Rev{' '}
+          Peak <strong>{formatUnits(peakUnits)}</strong>/day · Rev{' '}
           <strong>{formatCurrency(totalRevenue)}</strong>
         </span>
       </div>
@@ -67,7 +68,7 @@ export function SparklineChart({ points }: SparklineChartProps) {
         viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={`Daily sales trend from ${firstDate} to ${lastDate}: ${totalUnits} total units sold, peak ${maxUnits} units per day`}
+        aria-label={`${points.length}-day daily sales trend from ${firstDate} to ${lastDate}: ${totalUnits} total units sold, peak ${peakUnits} units per day`}
       >
         <line
           x1={padX}
@@ -124,7 +125,7 @@ export function SparklineChart({ points }: SparklineChartProps) {
 
       <div className="sparkline-axis tabular">
         <span>{firstDate}</span>
-        <span>0–{formatUnits(maxUnits)} units/day</span>
+        <span>0–{formatUnits(peakUnits)} units/day</span>
         <span>{lastDate}</span>
       </div>
     </div>

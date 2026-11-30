@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiError,
   fetchDashboard,
@@ -35,10 +35,23 @@ export function App() {
   const [channelFilter, setChannelFilter] = useState('ALL');
 
   const [selectedSkuCode, setSelectedSkuCode] = useState<string | null>(null);
+  const selectedSkuRef = useRef<string | null>(selectedSkuCode);
   const [skuDetail, setSkuDetail] = useState<SkuDetailDto | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailRefreshTick, setDetailRefreshTick] = useState(0);
+
+  useEffect(() => {
+    selectedSkuRef.current = selectedSkuCode;
+  }, [selectedSkuCode]);
+
+  const handleCloseDrawer = useCallback(() => {
+    setSelectedSkuCode(null);
+  }, []);
+
+  const handleRetryDetail = useCallback(() => {
+    setDetailRefreshTick((n) => n + 1);
+  }, []);
 
   const loadHealth = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -81,6 +94,10 @@ export function App() {
   }, [windowDays, refreshTick, loadHealth]);
 
   useEffect(() => {
+    setSkuDetail(null);
+  }, [selectedSkuCode]);
+
+  useEffect(() => {
     if (!selectedSkuCode) {
       setSkuDetail(null);
       setDetailError(null);
@@ -89,13 +106,18 @@ export function App() {
     }
 
     const controller = new AbortController();
+    setSkuDetail((prev) =>
+      prev?.overview.skuCode === selectedSkuCode ? prev : null,
+    );
     setIsLoadingDetail(true);
     setDetailError(null);
 
     fetchSkuDetail(selectedSkuCode, windowDays, controller.signal)
       .then((data) => {
-        setSkuDetail(data);
-        setDetailError(null);
+        if (selectedSkuRef.current === selectedSkuCode) {
+          setSkuDetail(data);
+          setDetailError(null);
+        }
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -103,7 +125,9 @@ export function App() {
           err instanceof ApiError || err instanceof Error
             ? err.message
             : `Unable to load details for ${selectedSkuCode}.`;
-        setDetailError(message);
+        if (selectedSkuRef.current === selectedSkuCode) {
+          setDetailError(message);
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -131,26 +155,28 @@ export function App() {
         prev ? patchDashboardWithSku(prev, updatedOverview) : prev,
       );
 
-      setSkuDetail((prev) => {
-        if (!prev || prev.overview.skuCode !== updatedOverview.skuCode) {
-          return prev;
-        }
-        return {
-          ...prev,
-          overview: updatedOverview,
-          adjustments: [
-            {
-              id: -Date.now(),
-              deltaUnits: appliedDelta,
-              previousOnHand: prev.overview.onHandUnits,
-              newOnHand: updatedOverview.onHandUnits,
-              reason: appliedReason,
-              createdAtUtc: new Date().toISOString(),
-            },
-            ...prev.adjustments,
-          ],
-        };
-      });
+      if (selectedSkuRef.current === updatedOverview.skuCode) {
+        setSkuDetail((prev) => {
+          if (!prev || prev.overview.skuCode !== updatedOverview.skuCode) {
+            return prev;
+          }
+          return {
+            ...prev,
+            overview: updatedOverview,
+            adjustments: [
+              {
+                id: -Date.now(),
+                deltaUnits: appliedDelta,
+                previousOnHand: prev.overview.onHandUnits,
+                newOnHand: updatedOverview.onHandUnits,
+                reason: appliedReason,
+                createdAtUtc: new Date().toISOString(),
+              },
+              ...prev.adjustments,
+            ],
+          };
+        });
+      }
 
       // Re-fetch authoritative SKU detail (audit log IDs & timestamps) silently
       try {
@@ -158,7 +184,9 @@ export function App() {
           updatedOverview.skuCode,
           windowDays,
         );
-        setSkuDetail(refreshed);
+        if (selectedSkuRef.current === updatedOverview.skuCode) {
+          setSkuDetail(refreshed);
+        }
         setDashboard((prev) =>
           prev ? patchDashboardWithSku(prev, refreshed.overview) : prev,
         );
@@ -168,6 +196,11 @@ export function App() {
     },
     [windowDays],
   );
+
+  const activeSkuDetail =
+    selectedSkuCode && skuDetail?.overview.skuCode === selectedSkuCode
+      ? skuDetail
+      : null;
 
   return (
     <div className="app-shell">
@@ -239,11 +272,11 @@ export function App() {
         <SkuDetailDrawer
           skuCode={selectedSkuCode}
           windowDays={windowDays}
-          detail={skuDetail}
+          detail={activeSkuDetail}
           isLoading={isLoadingDetail}
           error={detailError}
-          onRetry={() => setDetailRefreshTick((n) => n + 1)}
-          onClose={() => setSelectedSkuCode(null)}
+          onRetry={handleRetryDetail}
+          onClose={handleCloseDrawer}
           onInventoryAdjusted={handleInventoryAdjusted}
         />
       )}
