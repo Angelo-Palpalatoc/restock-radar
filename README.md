@@ -1,103 +1,59 @@
 # Restock Radar
 
-An omnichannel e-commerce inventory forecasting, listing health regression, and customer review complaint console built with **ASP.NET Core 8**, **React + TypeScript**, **PostgreSQL**, and **MongoDB** — constructed end-to-end using **AI-DLC** (Inception → Construction → Operations) and **Test-Driven Development (TDD)**.
+Internal omnichannel e-commerce operations console for inventory restock forecasting, marketplace listing regression alerts, and customer review complaint clustering.
 
-## Why This Exists
-High-volume Amazon U.S. private-label brands expanding into omnichannel retail lose margin from two quiet operational issues:
-1. **Preventable stockouts** that tank Best Sellers Rank (BSR) and Buy Box share because reorder alerts ignore supplier lead times or average only non-zero sales days.
-2. **Silent listing & batch regressions** (sudden rating drops, Buy Box loss, or recurring product defect complaints like backing slipping / edges curling) that take days to notice manually.
+Built with **ASP.NET Core 8**, **React + TypeScript**, **PostgreSQL**, and **MongoDB**.
 
-Restock Radar gives supply-chain and brand ops teams one morning view across transactional inventory state (**PostgreSQL**) and schema-flexible marketplace snapshots & reviews (**MongoDB**).
+## Features
+- **Restock Forecasting (TDD):** Trailing velocity (counting zero-sale days), days of cover, reorder point with supplier lead time + safety stock, and net recommended PO units after inbound inventory.
+- **Transactional Inventory Adjustments:** Row-locked (`SELECT ... FOR UPDATE`) PostgreSQL updates with audit log and live risk recalculation.
+- **Listing Regression Detection:** Diffs versioned MongoDB snapshots per `(skuCode, channel)` to catch Buy Box loss, rating drops (`>= 0.2`), and price shifts (`>= 10%`).
+- **Review Complaint Radar:** Groups `<= 3`-star reviews into actionable defect themes (slipping, edge curling, odor, sizing, durability, packaging) using a deterministic analyzer behind `IReviewThemeAnalyzer`.
+- **Ops Dashboard:** Search, risk & channel filters, sortable SKU table, SKU drill-down drawer with sales sparkline, and live `/health` status for Postgres + MongoDB.
 
-> **Data Ethics Note:** All catalog SKUs, sales histories, snapshots, and reviews use a deterministic synthetic home-goods dataset (*HearthVane Home*). Zero third-party trademarks or scraped Amazon data are used. See [ADR 003](docs/adr/003-amazon-sp-api-ingestion-path.md) for the production Amazon SP-API adapter path.
+## Stack & Docs
+- **Backend:** ASP.NET Core 8 Minimal APIs, EF Core 8 (Npgsql), `MongoDB.Driver`, Serilog JSON logging, rate-limited writes, OpenAPI (`/swagger`), `/health` probes.
+- **Frontend:** React 19, TypeScript, Vite, Vitest + React Testing Library (no heavy UI kit).
+- **Tests:** xUnit pure domain tests (`19` cases) + Testcontainers integration tests against real Postgres 16 and MongoDB 7 + Vitest component tests (`7` cases).
+- **Docs:** [Architecture & Operations](docs/architecture.md) · [Postgres `EXPLAIN ANALYZE` Benchmarks](docs/perf.md) · [AI-DLC Notes & Overrides](aidlc/notes.md)
 
----
+> Synthetic data only (*HearthVane Home*, `HV-*` SKUs) — no scraped marketplace data or third-party brand assets.
 
-## Architecture
+## Local Setup
 
-```mermaid
-flowchart LR
-  UI["React + TypeScript (Vite)\nOps Console"] -->|REST / OpenAPI| API["ASP.NET Core 8 Web API\nSerilog · /health · ProblemDetails"]
-  API --> PG[("PostgreSQL 16 (EF Core)\nskus · daily_sales · inventory_adjustments\nComposite index (sku_id, sale_date)")]
-  API --> MG[("MongoDB 7\nlisting_snapshots (180d TTL)\nproduct_reviews")]
-  API --> DOM["RestockRadar.Domain\nPure TDD Calculators\n(Forecast · Diff · Theme Radar)"]
-```
-
-### Polyglot Data Boundary ([ADR 002](docs/adr/002-postgres-vs-mongodb-boundary.md))
-| Store | Owns | Why |
-|---|---|---|
-| **PostgreSQL** | `skus`, `daily_sales`, `inventory_adjustments` | ACID transactional stock updates, `CHECK` constraints against negative inventory, and unique composite index `(sku_id, sale_date)` for trailing-window velocity scans. |
-| **MongoDB** | `listing_snapshots`, `product_reviews` | Append-only, schema-flexible omnichannel attributes (Amazon ASIN/BSR/Buy Box, Walmart WFS, Shopify DTC) with compound diff lookup index and native 180-day TTL expiry. |
-
----
-
-## AI-DLC & TDD Proof in This Repo
-- **AI-DLC Artifacts:**
-  - [Inception — Business Intent](aidlc/01-inception/intent.md)
-  - [Inception — Functional & Non-Functional Requirements](aidlc/01-inception/requirements.md)
-  - [Inception — Units of Work](aidlc/01-inception/units-of-work.md)
-  - [Construction — Domain Model](aidlc/02-construction/domain-model.md)
-  - [Operations — Deploy & Monitor Runbook](aidlc/03-operations/deploy-and-monitor.md)
-  - [Prompts, Decisions & Human Overrides](aidlc/prompts-and-decisions.md) *(where engineering judgment overrode default AI suggestions)*
-- **ADRs & Benchmarks:** [Stack & Layout](docs/adr/001-stack-and-project-layout.md) · [Postgres vs. MongoDB](docs/adr/002-postgres-vs-mongodb-boundary.md) · [Amazon SP-API Ingestion Path](docs/adr/003-amazon-sp-api-ingestion-path.md) · [Postgres `EXPLAIN ANALYZE` Benchmarks](docs/perf.md)
-- **TDD Commit History:** Check `git log --oneline` — domain specs were committed failing (`test(domain): ... (red)`) prior to implementing the pure domain calculators (`feat(domain): ... (green)`).
-
----
-
-## Quick Start (Local)
-
-### Prerequisites
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- Node.js 20+
-- Docker Desktop (for local PostgreSQL, MongoDB, and Testcontainers)
-
-### 1. Start PostgreSQL & MongoDB
 ```bash
+# 1. Start PostgreSQL 16 + MongoDB 7
 docker compose up -d
-```
 
-### 2. Run the ASP.NET Core 8 API
-```bash
+# 2. Run the ASP.NET Core 8 API (applies migrations + seeds demo data in Development)
 dotnet run --project src/RestockRadar.Api
-```
-The API applies EF Core migrations and seeds the synthetic catalog idempotently on startup:
-- API base URL: `http://localhost:5080`
-- OpenAPI / Swagger UI: `http://localhost:5080/swagger`
-- Readiness health probe (Postgres + MongoDB): `http://localhost:5080/health`
+# API: http://localhost:5080 | Swagger: /swagger | Health: /health
 
-### 3. Run the React Ops Console
-```bash
+# 3. Run the React dashboard
 cd web
 npm install
 npm run dev
+# UI: http://localhost:5173
 ```
-Open `http://localhost:5173`.
 
----
-
-## Running Tests & Verification
+## Verification
 
 ```bash
-# 1. Pure domain unit tests (zero IO, runs in <1s)
-dotnet test tests/RestockRadar.Domain.Tests
+dotnet build RestockRadar.sln --configuration Release
+dotnet test tests/RestockRadar.Domain.Tests --configuration Release
+dotnet test tests/RestockRadar.Api.IntegrationTests --configuration Release
 
-# 2. Full API integration tests (spins up real Postgres 16 + MongoDB 7 via Testcontainers)
-dotnet test tests/RestockRadar.Api.IntegrationTests
-
-# 3. Frontend typecheck, Vitest component tests, and production build
 cd web
 npm run typecheck
 npm test
 npm run build
 ```
 
----
-
 ## API Endpoints
-| Method | Endpoint | Purpose |
+| Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/health`, `/health/live` | Readiness (Postgres + MongoDB) and liveness probes |
-| `GET` | `/api/dashboard?windowDays=14` | Portfolio KPIs, restock forecasts, listing regression alerts, review themes |
-| `GET` | `/api/skus/{skuCode}?windowDays=14` | SKU drill-down: 28-day sales, adjustment log, Mongo snapshots, review clusters |
-| `POST` | `/api/skus/{skuCode}/inventory-adjustments` | Transactional stock adjustment with audit record & live risk recalculation |
-| `POST` | `/api/skus/{skuCode}/snapshots` | Append new marketplace snapshot in MongoDB and return detected regressions |
+| `GET` | `/api/dashboard?windowDays=14` | Portfolio KPIs, SKU forecasts, listing alerts, review themes |
+| `GET` | `/api/skus/{skuCode}?windowDays=14` | SKU drill-down: daily sales, adjustments, snapshots, reviews |
+| `POST` | `/api/skus/{skuCode}/inventory-adjustments` | Row-locked stock adjustment + audit record |
+| `POST` | `/api/skus/{skuCode}/snapshots` | Append MongoDB listing snapshot + return detected regressions |
