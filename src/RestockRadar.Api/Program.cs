@@ -86,6 +86,7 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+var writesEnabled = app.Environment.IsDevelopment();
 
 app.UseExceptionHandler();
 app.Use(async (context, next) =>
@@ -181,6 +182,9 @@ api.MapPost("/skus/{skuCode}/inventory-adjustments", async (
     IOperationsService ops,
     CancellationToken ct) =>
 {
+    if (!writesEnabled)
+        return Results.Problem(title: "Read-only demo", detail: "Inventory adjustments are disabled in the public demo.", statusCode: StatusCodes.Status403Forbidden);
+
     var trimmedReason = request.Reason?.Trim() ?? string.Empty;
     var normalizedRequest = request with { Reason = trimmedReason };
     var errors = ValidateModel(normalizedRequest);
@@ -222,6 +226,9 @@ api.MapPost("/skus/{skuCode}/snapshots", async (
     IOperationsService ops,
     CancellationToken ct) =>
 {
+    if (!writesEnabled)
+        return Results.Problem(title: "Read-only demo", detail: "Snapshot ingestion is disabled in the public demo.", statusCode: StatusCodes.Status403Forbidden);
+
     var normalizedRequest = request with { Channel = request.Channel?.Trim() ?? string.Empty };
     var errors = ValidateModel(normalizedRequest);
 

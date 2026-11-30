@@ -155,4 +155,38 @@ public sealed class OperationsApiIntegrationTests(PolyglotStackFixture fixture)
         Assert.Contains(result.DetectedAlerts, a => a.AlertType == ListingAlertType.RatingDrop);
         Assert.Contains(result.DetectedAlerts, a => a.AlertType == ListingAlertType.BuyBoxLost);
     }
+
+    [Fact]
+    public async Task ProductionDemo_AllowsReadsButRejectsBothWriteEndpoints()
+    {
+        using var productionFactory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Production");
+                builder.UseSetting("ConnectionStrings:Postgres", fixture.Postgres.GetConnectionString());
+                builder.UseSetting("Mongo:ConnectionString", fixture.Mongo.GetConnectionString());
+                builder.UseSetting("Mongo:DatabaseName", "restock_radar_test");
+                builder.UseSetting("AutoMigrateAndSeed", "false");
+            });
+        using var client = productionFactory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/dashboard")).StatusCode);
+
+        var inventoryResponse = await client.PostAsJsonAsync(
+            "/api/skus/HV-BOWL-LG/inventory-adjustments",
+            new AdjustInventoryRequest(DeltaUnits: 1, Reason: "Public demo write attempt"));
+        Assert.Equal(HttpStatusCode.Forbidden, inventoryResponse.StatusCode);
+
+        var snapshotResponse = await client.PostAsJsonAsync(
+            "/api/skus/HV-BOWL-LG/snapshots",
+            new CreateListingSnapshotRequest(
+                Channel: "Amazon US",
+                PriceUsd: 19.99m,
+                Rating: 4.8m,
+                ReviewCount: 100,
+                BuyBoxOwned: true,
+                BsrRank: 100,
+                Attributes: null));
+        Assert.Equal(HttpStatusCode.Forbidden, snapshotResponse.StatusCode);
+    }
 }

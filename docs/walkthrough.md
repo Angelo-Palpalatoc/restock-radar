@@ -47,11 +47,11 @@ For each SKU and marketplace channel, the API compares the latest two listing sn
 
 The review radar groups reviews rated three stars or below into product complaint themes such as slipping, edge curling, odor, sizing, durability, and packaging. A theme's percentage is its share of negative reviews, not its share of all reviews. Snapshots and raw reviews live in MongoDB; SKU inventory, daily sales, and adjustment history live in PostgreSQL.
 
-## Try an inventory adjustment
+## Try an inventory adjustment locally
 
-Open a SKU and use the inventory adjustment form in its drawer. Enter a positive whole number to add stock or a negative whole number to remove it, and supply a reason of at least three characters. The interface previews the resulting on-hand count. It rejects a zero delta or a change that would make stock negative.
+The public demo is read-only so that visitors cannot change its shared data. In a local Development run, open a SKU and use the inventory adjustment form in its drawer. Enter a positive whole number to add stock or a negative whole number to remove it, and supply a reason of at least three characters. The interface previews the resulting on-hand count. It rejects a zero delta or a change that would make stock negative.
 
-**Apply Adjustment** writes a PostgreSQL audit record and updates the stock count inside a row-locked transaction. The API returns a recalculated SKU forecast; the dashboard updates and then retrieves the authoritative detail again. This changes the demo's stored data, so use a clear reason when demonstrating it.
+**Apply Adjustment** writes a PostgreSQL audit record and updates the stock count inside a row-locked transaction. The API returns a recalculated SKU forecast; the dashboard updates and then retrieves the authoritative detail again. Local Development writes change its stored data, so use a clear reason when demonstrating it.
 
 ## How a request moves through the system
 

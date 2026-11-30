@@ -291,6 +291,11 @@ export function SkuDetailDrawer({
                 <h3 id="adjust-inventory-heading" className="drawer-section-title">
                   <span>Record Inventory Adjustment</span>
                 </h3>
+                {import.meta.env.PROD ? (
+                  <p className="panel-subtitle" role="status">
+                    This public demo is read-only. Run the app locally to try inventory adjustments.
+                  </p>
+                ) : (
                 <form className="adjust-form" onSubmit={handleSubmit} noValidate>
                   <div className="quick-deltas" role="group" aria-label="Quick unit presets">
                     <span className="panel-subtitle">Quick delta:</span>
@@ -378,6 +383,7 @@ export function SkuDetailDrawer({
                     </button>
                   </div>
                 </form>
+                )}
               </section>
 
               {detail.activeAlerts.length > 0 && (

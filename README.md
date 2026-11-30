@@ -4,7 +4,7 @@ Internal omnichannel e-commerce operations console for inventory restock forecas
 
 Built with **ASP.NET Core 8**, **React + TypeScript**, **PostgreSQL**, and **MongoDB**.
 
-**Live demo:** [restock-radar-psi.vercel.app](https://restock-radar-psi.vercel.app/) · [Walkthrough](docs/walkthrough.md)
+**Live read-only demo:** [restock-radar-psi.vercel.app](https://restock-radar-psi.vercel.app/) · [Walkthrough](docs/walkthrough.md)
 
 ## Features
 - **Restock Forecasting (TDD):** Trailing velocity (counting zero-sale days), days of cover, reorder point with supplier lead time + safety stock, and net recommended PO units after inbound inventory.
