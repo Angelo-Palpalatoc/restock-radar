@@ -39,7 +39,7 @@ flowchart LR
   - [Construction — Domain Model](aidlc/02-construction/domain-model.md)
   - [Operations — Deploy & Monitor Runbook](aidlc/03-operations/deploy-and-monitor.md)
   - [Prompts, Decisions & Human Overrides](aidlc/prompts-and-decisions.md) *(where engineering judgment overrode default AI suggestions)*
-- **ADRs:** [Stack & Layout](docs/adr/001-stack-and-project-layout.md) · [Postgres vs. MongoDB](docs/adr/002-postgres-vs-mongodb-boundary.md) · [Amazon SP-API Ingestion Path](docs/adr/003-amazon-sp-api-ingestion-path.md)
+- **ADRs & Benchmarks:** [Stack & Layout](docs/adr/001-stack-and-project-layout.md) · [Postgres vs. MongoDB](docs/adr/002-postgres-vs-mongodb-boundary.md) · [Amazon SP-API Ingestion Path](docs/adr/003-amazon-sp-api-ingestion-path.md) · [Postgres `EXPLAIN ANALYZE` Benchmarks](docs/perf.md)
 - **TDD Commit History:** Check `git log --oneline` — domain specs were committed failing (`test(domain): ... (red)`) prior to implementing the pure domain calculators (`feat(domain): ... (green)`).
 
 ---
