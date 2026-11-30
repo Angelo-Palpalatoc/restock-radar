@@ -1,0 +1,29 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+TestResults/
+coverage/
+
+# Node / React
+web/node_modules/
+web/dist/
+web/.vite/
+web/coverage/
+npm-debug.log*
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+appsettings.Development.local.json
+
+# IDE / OS
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
