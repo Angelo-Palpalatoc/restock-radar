@@ -215,6 +215,17 @@ export function App() {
       />
 
       <main className="main-content">
+        <section className="page-intro" aria-labelledby="overview-heading">
+          <div>
+            <p className="page-eyebrow">RESTOCK RADAR / OPERATIONS</p>
+            <h2 id="overview-heading">Inventory, in focus.</h2>
+            <p className="page-description">
+              Spot stock risks, plan reorders, and follow marketplace and review signals in one place.
+            </p>
+          </div>
+          <span className="page-context">Operations overview</span>
+        </section>
+
         {dashboardError && (
           <div className="error-banner" role="alert">
             <div>

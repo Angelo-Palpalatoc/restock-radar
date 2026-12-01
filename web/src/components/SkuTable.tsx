@@ -245,6 +245,33 @@ export function SkuTable({
             </button>
           ))}
         </div>
+        <div className="mobile-sort">
+          <label htmlFor="mobile-sort-select">Sort by</label>
+          <select
+            id="mobile-sort-select"
+            className="channel-select"
+            value={sortKey}
+            onChange={(e) => {
+              const key = e.target.value as SortKey;
+              setSortKey(key);
+              setSortDirection(DEFAULT_SORT_DIRECTION[key]);
+            }}
+          >
+            <option value="risk">Risk</option>
+            <option value="daysOfCover">Days of cover</option>
+            <option value="onHand">On hand</option>
+            <option value="velocity">Velocity</option>
+            <option value="reorderQty">Reorder quantity</option>
+          </select>
+          <button
+            type="button"
+            className="sort-direction-btn"
+            aria-label={`Sort ${sortDirection === 'asc' ? 'descending' : 'ascending'}`}
+            onClick={() => setSortDirection((current) => current === 'asc' ? 'desc' : 'asc')}
+          >
+            {sortDirection === 'asc' ? '↑' : '↓'}
+          </button>
+        </div>
       </div>
 
       <div className="table-scroll">
@@ -359,7 +386,7 @@ export function SkuTable({
                       }
                     }}
                   >
-                    <td>
+                    <td className="sku-identity-cell">
                       <div className="sku-cell-code mono">
                         <span>{sku.skuCode}</span>
                         {sku.activeAlertsCount > 0 && (
@@ -373,11 +400,11 @@ export function SkuTable({
                       <div className="sku-cell-cat">{sku.category}</div>
                     </td>
 
-                    <td>
+                    <td data-label="Channel">
                       <span className="channel-tag">{sku.primaryChannel}</span>
                     </td>
 
-                    <td className="align-right tabular">
+                    <td className="align-right tabular" data-label="On hand">
                       <strong>{formatUnits(sku.onHandUnits)}</strong>
                       {sku.inboundUnits > 0 && (
                         <span className="inbound-note">
@@ -386,12 +413,12 @@ export function SkuTable({
                       )}
                     </td>
 
-                    <td className="align-right tabular">
+                    <td className="align-right tabular" data-label="Velocity">
                       {formatDecimal(sku.averageDailySales)}
                       <span className="inbound-note">/day</span>
                     </td>
 
-                    <td className="align-right tabular">
+                    <td className="align-right tabular" data-label="Days of cover">
                       {sku.daysOfCover !== null
                         ? `${formatDecimal(sku.daysOfCover)}d`
                         : '—'}
@@ -400,7 +427,7 @@ export function SkuTable({
                       </span>
                     </td>
 
-                    <td className="align-right tabular">
+                    <td className="align-right tabular" data-label="Reorder qty">
                       {sku.recommendedOrderUnits > 0 ? (
                         <>
                           <span className="reorder-qty-strong">
@@ -415,7 +442,7 @@ export function SkuTable({
                       )}
                     </td>
 
-                    <td>
+                    <td data-label="Listing">
                       {sku.latestPriceUsd !== null || sku.latestRating !== null ? (
                         <div className="listing-cell tabular">
                           <div className="listing-price-rating">
@@ -439,7 +466,7 @@ export function SkuTable({
                       )}
                     </td>
 
-                    <td>
+                    <td data-label="Risk">
                       <RiskBadge level={sku.riskLevel} />
                     </td>
                   </tr>
