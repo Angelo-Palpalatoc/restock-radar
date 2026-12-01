@@ -134,6 +134,11 @@ app.MapHealthChecks("/health", new HealthCheckOptions
     ResponseWriter = (ctx, report) => WriteHealthJsonAsync(ctx, report, exposeHealthDescriptions)
 });
 
+app.MapHealthChecks("/api/status", new HealthCheckOptions
+{
+    ResponseWriter = (ctx, report) => WriteHealthJsonAsync(ctx, report, exposeHealthDescriptions)
+});
+
 var api = app.MapGroup("/api").WithOpenApi();
 
 api.MapGet("/dashboard", async (int? windowDays, IOperationsService ops, CancellationToken ct) =>

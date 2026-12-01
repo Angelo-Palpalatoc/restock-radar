@@ -77,7 +77,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  const url = `${getApiBaseUrl()}/health`;
+  const url = `${getApiBaseUrl()}/api/status`;
   const response = await fetch(url, {
     signal,
     headers: { Accept: 'application/json' },
@@ -96,14 +96,53 @@ export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse>
   throw new ApiError(`Health check failed (${response.status})`, response.status);
 }
 
-export function fetchDashboard(
+const DASHBOARD_RETRY_WINDOW_MS = 90_000;
+const DASHBOARD_RETRY_DELAY_MS = 4_000;
+
+function isTemporaryDashboardError(error: unknown): boolean {
+  return error instanceof TypeError ||
+    error instanceof SyntaxError ||
+    (error instanceof ApiError && [502, 503, 504].includes(error.status));
+}
+
+function waitForRetry(signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, DASHBOARD_RETRY_DELAY_MS);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+export async function fetchDashboard(
   windowDays: number,
   signal?: AbortSignal,
 ): Promise<DashboardSummaryDto> {
-  return requestJson<DashboardSummaryDto>(
-    `/api/dashboard?windowDays=${encodeURIComponent(windowDays)}`,
-    { signal },
-  );
+  const deadline = Date.now() + DASHBOARD_RETRY_WINDOW_MS;
+  while (true) {
+    try {
+      return await requestJson<DashboardSummaryDto>(
+        `/api/dashboard?windowDays=${encodeURIComponent(windowDays)}`,
+        { signal },
+      );
+    } catch (error) {
+      if (signal?.aborted || !isTemporaryDashboardError(error) ||
+        Date.now() + DASHBOARD_RETRY_DELAY_MS > deadline) {
+        throw error;
+      }
+      await waitForRetry(signal);
+    }
+  }
 }
 
 export function fetchSkuDetail(

@@ -68,8 +68,8 @@ export function App() {
     const controller = new AbortController();
     setIsLoadingDashboard(true);
     setDashboardError(null);
-
-    void loadHealth(controller.signal);
+    setHealth(null);
+    setHealthError(false);
 
     fetchDashboard(windowDays, controller.signal)
       .then((data) => {
@@ -87,6 +87,7 @@ export function App() {
       .finally(() => {
         if (!controller.signal.aborted) {
           setIsLoadingDashboard(false);
+          void loadHealth(controller.signal);
         }
       });
 
@@ -235,7 +236,7 @@ export function App() {
         {isLoadingDashboard && !dashboard && !dashboardError && (
           <section className="panel-card" aria-busy="true" aria-label="Loading dashboard">
             <div className="state-box">
-              Loading inventory forecasts, listing regressions, and review signals…
+              Starting the data service and loading your dashboard. After a quiet period, this can take about a minute. We’ll keep trying automatically.
             </div>
           </section>
         )}

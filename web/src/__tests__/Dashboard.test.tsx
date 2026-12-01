@@ -210,7 +210,7 @@ describe('Restock Radar Dashboard', () => {
   it('renders KPIs, health readiness, SKU table, listing alerts, and review themes', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.endsWith('/health')) return jsonResponse(mockHealth);
+      if (url.endsWith('/api/status')) return jsonResponse(mockHealth);
       if (url.includes('/api/dashboard')) return jsonResponse(mockDashboard);
       return jsonResponse({ error: 'Not found' }, 404);
     });
@@ -223,7 +223,7 @@ describe('Restock Radar Dashboard', () => {
     expect(within(table).getByText('PAD-900')).toBeInTheDocument();
 
     // Health status pill shows Postgres & Mongo readiness
-    expect(screen.getByText('PG: OK')).toBeInTheDocument();
+    expect(await screen.findByText('PG: OK')).toBeInTheDocument();
     expect(screen.getByText('Mongo: OK')).toBeInTheDocument();
 
     // KPI tiles
@@ -245,7 +245,7 @@ describe('Restock Radar Dashboard', () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.endsWith('/health')) return jsonResponse(mockHealth);
+      if (url.endsWith('/api/status')) return jsonResponse(mockHealth);
       if (url.includes('/api/dashboard')) return jsonResponse(mockDashboard);
       return jsonResponse({ error: 'Not found' }, 404);
     });
@@ -309,7 +309,7 @@ describe('Restock Radar Dashboard', () => {
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
-      if (url.endsWith('/health')) return jsonResponse(mockHealth);
+      if (url.endsWith('/api/status')) return jsonResponse(mockHealth);
       if (url.includes('/api/dashboard')) return jsonResponse(mockDashboard);
       if (url.includes('/api/skus/RUG-204/inventory-adjustments') && init?.method === 'POST') {
         postCalls.push({ url, body: JSON.parse(String(init.body)) });
@@ -373,13 +373,13 @@ describe('Restock Radar Dashboard', () => {
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.endsWith('/health')) return jsonResponse(mockHealth);
+      if (url.endsWith('/api/status')) return jsonResponse(mockHealth);
       if (url.includes('/api/dashboard')) {
         dashboardAttempts += 1;
         if (dashboardAttempts === 1) {
           return jsonResponse(
             { title: 'Database unavailable', detail: 'Postgres connection timed out.' },
-            503,
+            400,
           );
         }
         return jsonResponse(mockDashboard);
@@ -404,7 +404,7 @@ describe('Restock Radar Dashboard', () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.endsWith('/health')) return jsonResponse(mockHealth);
+      if (url.endsWith('/api/status')) return jsonResponse(mockHealth);
       if (url.includes('/api/dashboard')) return jsonResponse(mockDashboard);
       if (url.includes('/api/skus/RUG-204')) return jsonResponse(mockRugDetail);
       return jsonResponse({ error: 'Not found' }, 404);
@@ -428,7 +428,7 @@ describe('Restock Radar Dashboard', () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.endsWith('/health')) return jsonResponse(mockHealth);
+      if (url.endsWith('/api/status')) return jsonResponse(mockHealth);
       if (url.includes('/api/dashboard')) return jsonResponse(mockDashboard);
       return jsonResponse({ error: 'Not found' }, 404);
     });
@@ -498,7 +498,7 @@ describe('Restock Radar Dashboard', () => {
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.endsWith('/health')) {
+      if (url.endsWith('/api/status')) {
         healthCalls += 1;
         if (healthCalls === 1) return jsonResponse(mockHealth);
         throw new Error('Network down');
@@ -514,10 +514,10 @@ describe('Restock Radar Dashboard', () => {
     render(<App />);
     await screen.findByRole('table');
 
-    // Trigger refresh -> /health fails; tooltip must reflect unreachable, not stale healthy checks
+    // Trigger refresh -> status check fails; tooltip must not show stale healthy checks
     await user.click(screen.getByRole('button', { name: /Refresh/i }));
-    const unreachablePill = await screen.findByLabelText(/System health: Unreachable/i);
-    expect(unreachablePill).toHaveAttribute('title', 'Unable to reach /health endpoint');
+    const unavailablePill = await screen.findByLabelText(/System health: Status unavailable/i);
+    expect(unavailablePill).toHaveAttribute('title', 'Could not load service status');
 
     // Open RUG-204, close, then open MAT-001 (which errors): RUG-204 details must not appear
     await user.click(screen.getByRole('row', { name: /Inspect RUG-204/i }));

@@ -28,15 +28,13 @@ export function OpsHeader({
   onRefresh,
 }: OpsHeaderProps) {
   const overallStatus = healthError
-    ? 'Unreachable'
+    ? 'Status unavailable'
     : (health?.status ?? 'Checking');
 
   const pgStatus = healthError ? 'Unknown' : getCheckStatus(health, 'postgres');
   const mongoStatus = healthError ? 'Unknown' : getCheckStatus(health, 'mongodb');
 
-  const pillTone = healthError
-    ? 'is-unhealthy'
-    : overallStatus === 'Healthy'
+  const pillTone = overallStatus === 'Healthy'
       ? 'is-healthy'
       : overallStatus === 'Degraded'
         ? 'is-degraded'
@@ -45,7 +43,7 @@ export function OpsHeader({
           : '';
 
   const statusTooltip = healthError
-    ? 'Unable to reach /health endpoint'
+    ? 'Could not load service status'
     : health
       ? health.checks
           .map((c) => `${c.name}: ${c.status} (${c.durationMs}ms)`)
@@ -104,7 +102,7 @@ export function OpsHeader({
             title={statusTooltip}
             aria-label={
               healthError
-                ? 'System health: Unreachable'
+                ? 'System health: Status unavailable'
                 : `System health: ${overallStatus}, Postgres ${pgStatus}, MongoDB ${mongoStatus}`
             }
           >
